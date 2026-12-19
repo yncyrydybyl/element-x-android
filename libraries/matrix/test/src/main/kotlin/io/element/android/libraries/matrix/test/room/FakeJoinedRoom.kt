@@ -32,6 +32,7 @@ import io.element.android.libraries.matrix.api.room.powerlevels.RoomPowerLevelsV
 import io.element.android.libraries.matrix.api.room.powerlevels.UserRoleChange
 import io.element.android.libraries.matrix.api.roomdirectory.RoomVisibility
 import io.element.android.libraries.matrix.api.timeline.Timeline
+import io.element.android.libraries.matrix.api.widget.MatrixWidgetCapabilitiesApprover
 import io.element.android.libraries.matrix.api.widget.MatrixWidgetDriver
 import io.element.android.libraries.matrix.api.widget.MatrixWidgetSettings
 import io.element.android.libraries.matrix.test.AN_EVENT_ID
@@ -65,6 +66,7 @@ class FakeJoinedRoom(
     private val progressCallbackValues: List<Pair<Long, Long>> = emptyList(),
     private val generateWidgetWebViewUrlResult: (MatrixWidgetSettings, String, String?, String?) -> Result<String> = { _, _, _, _ -> lambdaError() },
     private val getWidgetDriverResult: (MatrixWidgetSettings) -> Result<MatrixWidgetDriver> = { lambdaError() },
+    private val getWidgetDriverWithApproverResult: (MatrixWidgetSettings, MatrixWidgetCapabilitiesApprover) -> Result<MatrixWidgetDriver> = { _, _ -> lambdaError() },
     private val typingNoticeResult: (Boolean) -> Result<Unit> = { lambdaError() },
     private val inviteUserResult: (UserId) -> Result<Unit> = { lambdaError() },
     private val setNameResult: (String) -> Result<Unit> = { lambdaError() },
@@ -222,6 +224,13 @@ class FakeJoinedRoom(
 
     override fun getWidgetDriver(widgetSettings: MatrixWidgetSettings): Result<MatrixWidgetDriver> {
         return getWidgetDriverResult(widgetSettings)
+    }
+
+    override fun getWidgetDriver(
+        widgetSettings: MatrixWidgetSettings,
+        capabilitiesApprover: MatrixWidgetCapabilitiesApprover,
+    ): Result<MatrixWidgetDriver> {
+        return getWidgetDriverWithApproverResult(widgetSettings, capabilitiesApprover)
     }
 
     override suspend fun setSendQueueEnabled(enabled: Boolean) = simulateLongTask {

@@ -126,6 +126,7 @@ class FakeMatrixClient(
     private val getRecentEmojisLambda: () -> Result<List<String>> = { Result.success(emptyList()) },
     private val addRecentEmojiLambda: (String) -> Result<Unit> = { Result.success(Unit) },
     private val getAccountDataLambda: (String) -> Result<String?> = { lambdaError() },
+    private val getRoomStateEventsRawLambda: (RoomId, String) -> Result<List<String>> = { _, _ -> lambdaError() },
     private val setAccountDataLambda: (String, String) -> Result<Unit> = { _, _ -> lambdaError() },
     private val markRoomAsFullyReadResult: (RoomId, EventId) -> Result<Unit> = { _, _ -> lambdaError() },
     private val markAllRoomsAsReadResult: () -> Result<Unit> = { Result.success(Unit) },
@@ -424,6 +425,10 @@ class FakeMatrixClient(
 
     override suspend fun getAccountData(eventType: String): Result<String?> {
         return getAccountDataLambda(eventType)
+    }
+
+    override suspend fun getRoomStateEventsRaw(roomId: RoomId, eventType: String): Result<List<String>> {
+        return getRoomStateEventsRawLambda(roomId, eventType)
     }
 
     override suspend fun setAccountData(eventType: String, content: String): Result<Unit> {

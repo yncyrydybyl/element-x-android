@@ -849,6 +849,12 @@ class RustMatrixClient(
         }
     }
 
+    override suspend fun getRoomStateEventsRaw(roomId: RoomId, eventType: String): Result<List<String>> = withContext(sessionDispatcher) {
+        runCatchingExceptions {
+            RoomStateReader.read(session = innerClient.session(), roomId = roomId.value, eventType = eventType)
+        }
+    }
+
     override suspend fun setAccountData(eventType: String, content: String): Result<Unit> = withContext(sessionDispatcher) {
         runCatchingExceptions {
             innerClient.setAccountData(eventType, content)

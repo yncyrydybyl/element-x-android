@@ -444,6 +444,15 @@ interface MatrixClient : ClientUrlContentFetcher {
     suspend fun getAccountData(eventType: String): Result<String?>
 
     /**
+     * Returns the raw JSON of every current state event of type [eventType] in the room [roomId], as served by the homeserver.
+     * Used for state the SDK does not model, such as the widgets of a room.
+     *
+     * @param roomId the room to read the state of.
+     * @param eventType the Matrix event type of the state events to read, for instance `im.vector.modular.widgets`.
+     */
+    suspend fun getRoomStateEventsRaw(roomId: RoomId, eventType: String): Result<List<String>>
+
+    /**
      * Sets the global account data event of type [eventType] to the raw JSON [content].
      *
      * @param eventType the Matrix event type of the account data to write.

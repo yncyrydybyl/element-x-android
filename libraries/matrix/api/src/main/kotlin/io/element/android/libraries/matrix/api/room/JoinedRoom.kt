@@ -23,6 +23,7 @@ import io.element.android.libraries.matrix.api.room.powerlevels.UserRoleChange
 import io.element.android.libraries.matrix.api.room.threads.ThreadsListService
 import io.element.android.libraries.matrix.api.roomdirectory.RoomVisibility
 import io.element.android.libraries.matrix.api.timeline.Timeline
+import io.element.android.libraries.matrix.api.widget.MatrixWidgetCapabilitiesApprover
 import io.element.android.libraries.matrix.api.widget.MatrixWidgetDriver
 import io.element.android.libraries.matrix.api.widget.MatrixWidgetSettings
 import kotlinx.coroutines.flow.Flow
@@ -258,6 +259,17 @@ interface JoinedRoom : BaseRoom {
      * @return The resulting [MatrixWidgetDriver], or a failure.
      */
     fun getWidgetDriver(widgetSettings: MatrixWidgetSettings): Result<MatrixWidgetDriver>
+
+    /**
+     * Get a [MatrixWidgetDriver] for any widget of the room, whose requested capabilities are granted only if [capabilitiesApprover] agrees.
+     * @param widgetSettings The widget settings to use.
+     * @param capabilitiesApprover Decides whether the widget gets the capabilities it asks for.
+     * @return The resulting [MatrixWidgetDriver], or a failure.
+     */
+    fun getWidgetDriver(
+        widgetSettings: MatrixWidgetSettings,
+        capabilitiesApprover: MatrixWidgetCapabilitiesApprover,
+    ): Result<MatrixWidgetDriver>
 
     /**
      * Enables or disables the send queue of this room only; see [io.element.android.libraries.matrix.api.MatrixClient.setAllSendQueuesEnabled]

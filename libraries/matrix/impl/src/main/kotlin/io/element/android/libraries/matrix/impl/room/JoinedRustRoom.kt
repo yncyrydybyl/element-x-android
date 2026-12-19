@@ -38,6 +38,7 @@ import io.element.android.libraries.matrix.api.room.roomNotificationSettings
 import io.element.android.libraries.matrix.api.room.threads.ThreadsListService
 import io.element.android.libraries.matrix.api.roomdirectory.RoomVisibility
 import io.element.android.libraries.matrix.api.timeline.Timeline
+import io.element.android.libraries.matrix.api.widget.MatrixWidgetCapabilitiesApprover
 import io.element.android.libraries.matrix.api.widget.MatrixWidgetDriver
 import io.element.android.libraries.matrix.api.widget.MatrixWidgetSettings
 import io.element.android.libraries.matrix.impl.core.RustSendHandle
@@ -56,6 +57,7 @@ import io.element.android.libraries.matrix.impl.timeline.item.event.TimelineEven
 import io.element.android.libraries.matrix.impl.user.map
 import io.element.android.libraries.matrix.impl.util.MessageEventContent
 import io.element.android.libraries.matrix.impl.util.mxCallbackFlow
+import io.element.android.libraries.matrix.impl.widget.ApproverWidgetCapabilitiesProvider
 import io.element.android.libraries.matrix.impl.widget.RustWidgetDriver
 import io.element.android.libraries.matrix.impl.widget.generateWidgetWebViewUrl
 import io.element.android.services.toolbox.api.systemclock.SystemClock
@@ -482,6 +484,19 @@ class JoinedRustRoom(
                         return getElementCallRequiredPermissions(sessionId.value, baseRoom.deviceId.value)
                     }
                 },
+            )
+        }
+    }
+
+    override fun getWidgetDriver(
+        widgetSettings: MatrixWidgetSettings,
+        capabilitiesApprover: MatrixWidgetCapabilitiesApprover,
+    ): Result<MatrixWidgetDriver> {
+        return runCatchingExceptions {
+            RustWidgetDriver(
+                widgetSettings = widgetSettings,
+                room = innerRoom,
+                widgetCapabilitiesProvider = ApproverWidgetCapabilitiesProvider(capabilitiesApprover),
             )
         }
     }
