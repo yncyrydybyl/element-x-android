@@ -1,0 +1,226 @@
+/*
+ * Copyright (c) 2026 Element Creations Ltd.
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial.
+ * Please see LICENSE files in the repository root for full details.
+ */
+
+package io.element.android.features.homescreenwidget.impl.ui
+
+import android.appwidget.AppWidgetManager
+import android.content.Context
+import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.PixelCopy
+import android.webkit.WebView
+import androidx.activity.compose.setContent
+import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.core.graphics.createBitmap
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import dev.zacsweers.metro.Inject
+import io.element.android.compound.colors.SemanticColorsLightDark
+import io.element.android.features.enterprise.api.EnterpriseService
+import io.element.android.features.homescreenwidget.impl.appwidget.HomeScreenWidgetRenderer
+import io.element.android.features.homescreenwidget.impl.data.HomeScreenWidgetConfig
+import io.element.android.features.homescreenwidget.impl.data.HomeScreenWidgetStore
+import io.element.android.features.homescreenwidget.impl.data.WidgetSnapshotStore
+import io.element.android.features.homescreenwidget.impl.di.HomeScreenWidgetBindings
+import io.element.android.features.homescreenwidget.impl.host.InteractiveCapabilitiesApprover
+import io.element.android.features.homescreenwidget.impl.host.LoadedMatrixWidget
+import io.element.android.features.homescreenwidget.impl.host.MatrixWidgetLoader
+import io.element.android.features.homescreenwidget.impl.host.WidgetWebViewBridge
+import io.element.android.features.lockscreen.api.LockScreenEntryPoint
+import io.element.android.features.lockscreen.api.LockScreenLockState
+import io.element.android.features.lockscreen.api.LockScreenService
+import io.element.android.features.lockscreen.api.handleSecureFlag
+import io.element.android.libraries.architecture.AsyncData
+import io.element.android.libraries.architecture.bindings
+import io.element.android.libraries.core.meta.BuildMeta
+import io.element.android.libraries.designsystem.theme.ElementThemeApp
+import io.element.android.libraries.featureflag.api.FeatureFlagService
+import io.element.android.libraries.matrix.api.core.SessionId
+import io.element.android.libraries.preferences.api.store.AppPreferencesStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import timber.log.Timber
+
+/**
+ * Shows the live Matrix widget of a home screen widget, full screen.
+ * When the user leaves, a picture of the widget is taken to refresh the home screen widget.
+ */
+class MatrixWidgetActivity : AppCompatActivity() {
+    @Inject lateinit var store: HomeScreenWidgetStore
+    @Inject lateinit var snapshotStore: WidgetSnapshotStore
+    @Inject lateinit var renderer: HomeScreenWidgetRenderer
+    @Inject lateinit var loader: MatrixWidgetLoader
+    @Inject lateinit var lockScreenService: LockScreenService
+    @Inject lateinit var lockScreenEntryPoint: LockScreenEntryPoint
+    @Inject lateinit var appPreferencesStore: AppPreferencesStore
+    @Inject lateinit var featureFlagService: FeatureFlagService
+    @Inject lateinit var enterpriseService: EnterpriseService
+    @Inject lateinit var buildMeta: BuildMeta
+
+    private lateinit var config: HomeScreenWidgetConfig
+    private lateinit var approver: InteractiveCapabilitiesApprover
+    private val widgetState = mutableStateOf<AsyncData<LoadedMatrixWidget>>(AsyncData.Uninitialized)
+    private var webView: WebView? = null
+    private var bridge: WidgetWebViewBridge? = null
+    private var isPageLoaded = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        bindings<HomeScreenWidgetBindings>().inject(this)
+        val appWidgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        config = store.getConfig(appWidgetId) ?: run {
+            Timber.w("No configuration for home screen widget $appWidgetId")
+            finish()
+            return
+        }
+        approver = InteractiveCapabilitiesApprover(store, config.widgetKey)
+        setupLockManagement()
+        loadWidget()
+
+        setContent {
+            val colors by remember {
+                enterpriseService.semanticColorsFlow(sessionId = SessionId(config.sessionId))
+            }.collectAsState(SemanticColorsLightDark.default)
+            ElementThemeApp(
+                appPreferencesStore = appPreferencesStore,
+                featureFlagService = featureFlagService,
+                compoundLight = colors.light,
+                compoundDark = colors.dark,
+                buildMeta = buildMeta,
+            ) {
+                val pendingRequest by approver.pendingRequest.collectAsState()
+                MatrixWidgetView(
+                    title = config.widgetName,
+                    subtitle = config.roomName,
+                    widgetState = widgetState.value,
+                    pendingCapabilities = pendingRequest?.capabilities,
+                    onCapabilitiesAnswer = approver::answer,
+                    onCreateWebView = ::onWebViewCreated,
+                    onReload = ::reload,
+                    onBack = ::finish,
+                )
+            }
+        }
+    }
+
+    private fun setupLockManagement() {
+        lockScreenService.handleSecureFlag(this)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                lockScreenService.lockState.collect { state ->
+                    if (state == LockScreenLockState.Locked) {
+                        startActivity(lockScreenEntryPoint.pinUnlockIntent(this@MatrixWidgetActivity))
+                    }
+                }
+            }
+        }
+    }
+
+    private fun loadWidget() {
+        widgetState.value = AsyncData.Loading()
+        lifecycleScope.launch {
+            val isDarkTheme = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+            widgetState.value = loader.load(config, isDarkTheme, approver).fold(
+                onSuccess = { AsyncData.Success(it) },
+                onFailure = {
+                    Timber.e(it, "Failed to load widget ${config.widgetId} of ${config.roomId}")
+                    AsyncData.Failure(it)
+                },
+            )
+        }
+    }
+
+    private fun onWebViewCreated(webView: WebView, widget: LoadedMatrixWidget) {
+        this.webView = webView
+        isPageLoaded = false
+        bridge = WidgetWebViewBridge(
+            webView = webView,
+            driver = widget.driver,
+            onPageLoaded = { isPageLoaded = true },
+            onError = { Timber.w("Widget page failed to load: $it") },
+        ).also { it.start(lifecycleScope, widget.url) }
+    }
+
+    private fun reload() {
+        releaseWidget()
+        loadWidget()
+    }
+
+    private fun releaseWidget() {
+        // Unblock the SDK if it is still waiting for the user
+        approver.answer(false)
+        bridge?.stop()
+        bridge = null
+        webView = null
+    }
+
+    override fun onPause() {
+        super.onPause()
+        takeSnapshot()
+    }
+
+    override fun onDestroy() {
+        if (::approver.isInitialized) {
+            releaseWidget()
+        }
+        super.onDestroy()
+    }
+
+    private fun takeSnapshot() {
+        val webView = webView?.takeIf { isPageLoaded && it.width > 0 && it.height > 0 } ?: return
+        lifecycleScope.launch {
+            if (lockScreenService.isPinSetup().first()) return@launch
+            val bitmap = createBitmap(webView.width, webView.height)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val location = IntArray(2).also { webView.getLocationInWindow(it) }
+                val rect = android.graphics.Rect(location[0], location[1], location[0] + webView.width, location[1] + webView.height)
+                PixelCopy.request(window, rect, bitmap, { result ->
+                    if (result == PixelCopy.SUCCESS) saveSnapshot(bitmap) else Timber.w("PixelCopy failed: $result")
+                }, Handler(Looper.getMainLooper()))
+            } else {
+                webView.draw(Canvas(bitmap))
+                saveSnapshot(bitmap)
+            }
+        }
+    }
+
+    private fun saveSnapshot(bitmap: Bitmap) {
+        lifecycleScope.launch {
+            val appWidgetIds = store.appWidgetIdsFor(config.widgetKey)
+            withContext(Dispatchers.IO) {
+                appWidgetIds.forEach { appWidgetId ->
+                    snapshotStore.save(appWidgetId, bitmap)
+                    store.getConfig(appWidgetId)?.let { store.setConfig(appWidgetId, it.copy(snapshotTimestamp = System.currentTimeMillis())) }
+                }
+            }
+            renderer.render(appWidgetIds)
+        }
+    }
+
+    companion object {
+        fun newIntent(context: Context, appWidgetId: Int): Intent {
+            return Intent(context, MatrixWidgetActivity::class.java)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                // One task per home screen widget, so several widgets can be open side by side
+                .setData(android.net.Uri.parse("matrixwidget://$appWidgetId"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NEW_DOCUMENT)
+        }
+    }
+}

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="screen_home_screen_widget_name">Matrix widget</string>
+    <string name="screen_home_screen_widget_description">Show a widget from one of your rooms on your home screen</string>
+    <string name="screen_home_screen_widget_placeholder">Tap to open the widget</string>
+    <string name="screen_home_screen_widget_not_configured">Widget not set up. Remove it and add it again.</string>
+    <string name="screen_home_screen_widget_refresh">Refresh</string>
+    <string name="screen_home_screen_widget_configure_choose_account">Choose an account</string>
+    <string name="screen_home_screen_widget_configure_choose_room">Choose a room</string>
+    <string name="screen_home_screen_widget_configure_choose_widget">Choose a widget</string>
+    <string name="screen_home_screen_widget_configure_no_session">Sign in to Element first, then add this widget again.</string>
+    <string name="screen_home_screen_widget_configure_no_widgets">This room has no widgets.</string>
+    <string name="screen_home_screen_widget_configure_locked">Unlock Element first, then add this widget again.</string>
+    <string name="screen_home_screen_widget_capabilities_title">Allow this widget?</string>
+    <string name="screen_home_screen_widget_capabilities_intro">\"%1$s\" will act on your behalf in this room. It asks to:</string>
+    <string name="screen_home_screen_widget_capabilities_read">Read: %1$s</string>
+    <string name="screen_home_screen_widget_capabilities_send">Send: %1$s</string>
+    <string name="screen_home_screen_widget_capabilities_delayed">Schedule events</string>
+    <string name="screen_home_screen_widget_capabilities_download">Download files</string>
+    <string name="screen_home_screen_widget_capabilities_allow">Allow</string>
+    <string name="screen_home_screen_widget_capabilities_deny">Deny</string>
+    <string name="screen_home_screen_widget_load_error">The widget could not be loaded.</string>
+</resources>
