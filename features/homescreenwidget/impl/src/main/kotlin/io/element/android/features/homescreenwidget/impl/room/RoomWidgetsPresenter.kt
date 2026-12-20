@@ -24,7 +24,9 @@ import io.element.android.libraries.matrix.api.room.BaseRoom
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.delay
 import timber.log.Timber
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Lists the widgets of the current room, and opens them or adds them to the home screen.
@@ -40,14 +42,27 @@ class RoomWidgetsPresenter(
     override fun present(): RoomWidgetsState {
         var widgets by remember { mutableStateOf<ImmutableList<RoomWidget>>(persistentListOf()) }
         var isListVisible by remember { mutableStateOf(false) }
-        // Incremented to load the widgets again, as nothing tells us when they change
+        // Incremented to load the widgets again right away
         var reloadRequest by remember { mutableIntStateOf(0) }
         val canAddToHomeScreen = remember { actions.canAddToHomeScreen() }
 
-        LaunchedEffect(reloadRequest) {
+        suspend fun load() {
             repository.getWidgets(client, room.roomId)
                 .onSuccess { widgets = it.toImmutableList() }
                 .onFailure { Timber.w(it, "Failed to load the widgets of ${room.roomId}") }
+        }
+
+        LaunchedEffect(reloadRequest) { load() }
+
+        // A room says nothing when its widgets change, and what it does say, through its info, says nothing of them
+        // either. So while the list is being looked at, look again every so often: a widget that someone else adds or
+        // takes away turns up without the list having to be closed and opened, and a room nobody is looking at costs
+        // nothing at all.
+        LaunchedEffect(isListVisible) {
+            while (isListVisible) {
+                delay(RELOAD_INTERVAL)
+                load()
+            }
         }
 
         fun handleEvent(event: RoomWidgetsEvent) {
@@ -80,4 +95,8 @@ class RoomWidgetsPresenter(
         widgetName = name,
         roomName = room.info().name ?: room.roomId.value,
     )
+
+    private companion object {
+        val RELOAD_INTERVAL = 10.seconds
+    }
 }
