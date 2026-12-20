@@ -44,23 +44,36 @@ so they install next to any other Element X.
 
 ## Status
 
-Verified in the cloud session (no device there):
-- `:app:assembleGplayDebug` and `:app:assembleFdroidDebug` build.
-- Unit tests in `features/homescreenwidget/impl` pass (widget parsing and URL templating, capability approvals, room widgets presenter).
-- detekt, ktlint, Android lint (module) and the Konsist architecture tests pass.
-- All 31 Marcade widget URLs the seed script produces answer HTTP 200.
+Verified on a device (Waydroid, Android 13 / API 33, WebView 146, Launcher3), against a room on a
+real homeserver seeded with the 55 Marcade widgets plus the 40C3 Fahrplan:
 
-Reported from a real phone:
-- Setup works and the home screen widget appears, but it stayed on "Tap to open the widget" (no picture).
-  Likely cause, fixed in the last commit but **not yet confirmed on a device**: the picture was taken after a
-  suspending PIN check, by which time the window could already be gone. Pictures are now taken 4 s after the page
-  loads, every 30 s while visible, and synchronously in `onPause`.
+- The room header indicator, its count and the bottom sheet, the room settings row.
+- Adding a widget to the home screen: the launcher names the widget and its room, places it, and the
+  tile fills with a picture of the widget.
+- The live widget: a full widget API handshake, reading and writing room state, and what the widget
+  writes coming straight back to it.
+- The capability dialog, in groups, with a subset granted.
+- The background picture (`WidgetSnapshotWorker` + `OffscreenWidgetRenderer`), including after a resize.
+- Widgets exercised end to end: `de.minagawa.40c3-fahrplan` (reads and writes `de.minagawa.fahrplan.favourites`),
+  `weeman.planning-poker` and `net.nordeck.poll` (both `@matrix-widget-toolkit`), `de.fitgets.maengelmelder`.
 
-Not verified anywhere yet:
-- The live widget actually rendering and exchanging widget API messages on a device.
-- The offscreen background render (`OffscreenWidgetRenderer`). Blank renders are now discarded, so at worst the
-  picture just does not update in the background.
-- Pinning from the room list (`requestPinAppWidget`) on real launchers.
+Still not verified anywhere: a physical phone (only Waydroid was available), and the widgets listed as
+untested in the table below.
+
+### The widget runs in a frame
+
+A widget talks to its client through `window.parent` and many check for one before they start: loaded as
+the page itself, the 40C3 Fahrplan ran as a demo that kept its data in the browser, and the toolkit widgets
+showed "Wrong widget registration" or waited forever. The WebView now loads `widget_host.html`, from the
+app's assets, **under the widget's own address** (`/.well-known/element-x-widget-host.html`, served by
+`shouldInterceptRequest`), and the widget itself in a frame inside it. Same origin, so the two can talk and,
+more to the point, so the frame is drawn at all:
+
+> **Do not add a `sandbox` attribute to that frame.** Chromium gives a sandboxed frame a process of its own,
+> and a frame in another process is never drawn in an Android WebView: the widget runs, answers, and shows
+> nothing but a blank screen. This was observed and bisected on a device. What the sandbox would have held
+> back, `WidgetWebViewBridge` holds back instead: links and popups that leave the widget go to the browser,
+> and the widget may not navigate the page that holds it.
 
 ## Building locally
 
@@ -127,20 +140,29 @@ Collect logs with `adb logcat | grep -iE "widget|PixelCopy|Timber"`.
 | com.beeper.example | | | | | | |
 | com.beeper.summarizer | | | | | | backend required |
 | de.dtn10.matrix-search | | | | | | backend required, OpenID, navigate |
-| de.fitgets.* (20 widgets) | | | | | | test 2–3 in depth, smoke-test the rest |
-| de.minagawa.pdf-viewer | | | | | | E2EE attachments, download_file |
-| de.minagawa.people-list | | | | | | |
-| de.minagawa.ultimate-lists | | | | | | MatrixRTC |
-| net.nordeck.barcamp | | | | | | |
-| net.nordeck.neoboard | | | | | | WebRTC / TURN |
-| net.nordeck.poll | | | | | | read_relations |
-| weeman.planning-poker | | | | | | |
+| de.fitgets.maengelmelder | ok | ok | ok | ok | ok | |
+| de.fitgets.* (19 others) | ok | | ok | | | smoke-tested through the list only |
+| de.minagawa.40c3-fahrplan | ok | ok | ok | ok | ok | reads and writes its own state event |
+| de.minagawa.pdf-viewer | ok | | ok | | | E2EE attachments, download_file |
+| de.minagawa.people-list | ok | | ok | | | |
+| de.minagawa.ultimate-lists | ok | | ok | | | MatrixRTC |
+| net.nordeck.barcamp | ok | | ok | | | stuck on its own "Loading…" before the frame; retest |
+| net.nordeck.neoboard | ok | | ok | | | WebRTC / TURN |
+| net.nordeck.poll | ok | ok | ok | | | NeoChoice; read_relations not exercised yet |
+| weeman.planning-poker | ok | ok | ok | | | |
+
+Answer the capability dialog promptly: `@matrix-widget-toolkit` times its own request out after about ten
+seconds, and a widget left waiting shows "Missing capabilities" or its own loading screen for good.
 
 ## Next steps after testing
 
-1. Fix what the integration test finds, starting with crashes, then widgets that cannot load at all.
-2. Show the capabilities in readable wording rather than raw event types, and allow granting a subset.
-3. Refresh the widget list when the room's widget state changes rather than only when a screen opens.
+1. Finish the table: the widgets above with blank columns, on a physical phone.
+2. ~~Show the capabilities in readable wording rather than raw event types, and allow granting a subset.~~ Done.
+3. ~~Refresh the widget list when the room's widget state changes rather than only when a screen opens.~~ Done
+   while the list is on screen; a room reports nothing when its widgets change, so it is a ten second re-read.
 4. Handle logout and widget removal (currently the home screen widget only shows an error when tapped).
-5. If this goes upstream to element-hq: split into PRs of at most 500 production lines (SDK layer first), move strings
+5. Widget API actions the Rust driver may not answer: `read_relations`, `upload_file` / `download_file`,
+   `navigate`, `get_openid`, `send_to_device`, TURN. The app side of files, links, popups and camera or
+   microphone permission is in place (`WidgetHostCallbacks`); what remains is the driver.
+6. If this goes upstream to element-hq: split into PRs of at most 500 production lines (SDK layer first), move strings
    from `temporary.xml` through Localazy, and revert the debug application id and icon changes, which are fork-only.
