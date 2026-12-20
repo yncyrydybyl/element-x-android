@@ -129,6 +129,7 @@ class FakeMatrixClient(
     private val getRoomStateEventsRawLambda: (RoomId, String) -> Result<List<String>> = { _, _ -> lambdaError() },
     private val setAccountDataLambda: (String, String) -> Result<Unit> = { _, _ -> lambdaError() },
     private val getTurnServersRawLambda: () -> Result<String> = { lambdaError() },
+    private val getStateEventsOfJoinedRoomsRawLambda: (List<String>) -> Result<Map<RoomId, List<String>>> = { lambdaError() },
     private val markRoomAsFullyReadResult: (RoomId, EventId) -> Result<Unit> = { _, _ -> lambdaError() },
     private val markAllRoomsAsReadResult: () -> Result<Unit> = { Result.success(Unit) },
     private val performDatabaseVacuumLambda: () -> Result<Unit> = { lambdaError() },
@@ -430,6 +431,10 @@ class FakeMatrixClient(
 
     override suspend fun getRoomStateEventsRaw(roomId: RoomId, eventType: String): Result<List<String>> {
         return getRoomStateEventsRawLambda(roomId, eventType)
+    }
+
+    override suspend fun getStateEventsOfJoinedRoomsRaw(eventTypes: List<String>): Result<Map<RoomId, List<String>>> {
+        return getStateEventsOfJoinedRoomsRawLambda(eventTypes)
     }
 
     override suspend fun getTurnServersRaw(): Result<String> {

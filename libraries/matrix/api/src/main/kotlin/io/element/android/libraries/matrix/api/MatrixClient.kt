@@ -453,6 +453,12 @@ interface MatrixClient : ClientUrlContentFetcher {
     suspend fun getRoomStateEventsRaw(roomId: RoomId, eventType: String): Result<List<String>>
 
     /**
+     * Returns the raw JSON of the current state events of the [eventTypes] in every joined room, in one request to the
+     * homeserver, by room. Rooms with none of them are left out, so this also tells which rooms have such state.
+     */
+    suspend fun getStateEventsOfJoinedRoomsRaw(eventTypes: List<String>): Result<Map<RoomId, List<String>>>
+
+    /**
      * Returns the TURN servers the homeserver offers the current user, as the raw JSON of `GET /voip/turnServer`
      * (`username`, `password`, `uris` and `ttl`).
      */

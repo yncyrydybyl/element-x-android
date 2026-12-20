@@ -148,10 +148,30 @@ class HomeScreenWidgetConfigureActivity : AppCompatActivity() {
         step.value = ConfigureStep.Loading
         lifecycleScope.launch {
             val client = matrixClientProvider.getOrRestore(SessionId(account.sessionId)).getOrNull()
-            val rooms = client?.let { joinedRooms(it) }.orEmpty()
+            val rooms = client?.let { roomsWithWidgets(it) }.orEmpty()
             if (previous !is ConfigureStep.Loading) backStack.addLast(previous)
-            step.value = ConfigureStep.ChooseRoom(account, rooms)
+            step.value = if (rooms.isEmpty()) {
+                ConfigureStep.Message(R.string.screen_home_screen_widget_configure_no_rooms_with_widgets)
+            } else {
+                ConfigureStep.ChooseRoom(account, rooms)
+            }
         }
+    }
+
+    /**
+     * The joined rooms that have widgets, found from their widget state events in one request.
+     * If the homeserver cannot answer that, every joined room is offered, and its widgets are read once it is chosen.
+     */
+    private suspend fun roomsWithWidgets(client: MatrixClient): List<ConfigureRoom> {
+        val joined = joinedRooms(client)
+        val widgetsByRoom = roomWidgetsRepository.getWidgetsOfJoinedRooms(client)
+            .onFailure { Timber.w(it, "Could not filter the rooms on their widgets, offering them all") }
+            .getOrNull()
+            ?: return joined
+        val names = joined.associate { it.roomId to it.name }
+        return widgetsByRoom
+            .map { (roomId, widgets) -> ConfigureRoom(roomId = roomId.value, name = names[roomId.value] ?: roomId.value, widgets = widgets) }
+            .sortedBy { it.name.lowercase() }
     }
 
     private suspend fun joinedRooms(client: MatrixClient): List<ConfigureRoom> {
@@ -164,6 +184,10 @@ class HomeScreenWidgetConfigureActivity : AppCompatActivity() {
     }
 
     private fun loadWidgets(account: ConfigureAccount, room: ConfigureRoom) {
+        if (room.widgets != null) {
+            navigateTo(ConfigureStep.ChooseWidget(account, room, widgets = room.widgets))
+            return
+        }
         navigateTo(ConfigureStep.ChooseWidget(account, room, widgets = null))
         lifecycleScope.launch {
             val widgets = matrixClientProvider.getOrRestore(SessionId(account.sessionId))

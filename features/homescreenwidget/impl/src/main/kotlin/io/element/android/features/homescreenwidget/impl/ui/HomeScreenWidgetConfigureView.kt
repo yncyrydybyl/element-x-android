@@ -35,7 +35,11 @@ import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.TopAppBar
 
 data class ConfigureAccount(val sessionId: String, val userId: String)
-data class ConfigureRoom(val roomId: String, val name: String)
+
+/**
+ * A room to choose from, with its widgets when they are already known.
+ */
+data class ConfigureRoom(val roomId: String, val name: String, val widgets: List<RoomWidget>? = null)
 
 /** The steps of setting up a home screen widget: account, then room, then widget. */
 @Immutable
@@ -87,7 +91,17 @@ fun HomeScreenWidgetConfigureView(
                 }
                 is ConfigureStep.ChooseRoom -> LazyColumn(Modifier.fillMaxSize()) {
                     items(step.rooms, key = { it.roomId }) { room ->
-                        ListItem(onClick = { onRoomClick(step.account, room) }) { Text(room.name, maxLines = 1) }
+                        ListItem(
+                            supportingContent = room.widgets?.let { widgets ->
+                                {
+                                    Text(
+                                        text = widgets.joinToString { it.name },
+                                        maxLines = 1,
+                                    )
+                                }
+                            },
+                            onClick = { onRoomClick(step.account, room) },
+                        ) { Text(room.name, maxLines = 1) }
                     }
                 }
                 is ConfigureStep.ChooseWidget -> when {
@@ -127,6 +141,25 @@ internal class ConfigureStepPreviewParam : PreviewParameterProvider<ConfigureSte
         ConfigureStep.Message(R.string.screen_home_screen_widget_configure_no_session),
         ConfigureStep.ChooseAccount(listOf(account, ConfigureAccount("@alice:element.io", "@alice:element.io"))),
         ConfigureStep.ChooseRoom(account, listOf(room, ConfigureRoom("!other:matrix.org", "Design"))),
+        ConfigureStep.ChooseRoom(
+            account,
+            listOf(
+                ConfigureRoom(
+                    roomId = "!board:matrix.org",
+                    name = "Planning",
+                    widgets = listOf(
+                        RoomWidget(
+                            id = "board",
+                            name = "NeoBoard",
+                            type = "m.custom",
+                            url = "https://board.example.org",
+                            data = emptyMap(),
+                            waitForIframeLoad = true,
+                        )
+                    ),
+                ),
+            ),
+        ),
         ConfigureStep.ChooseWidget(account, room, null),
         ConfigureStep.ChooseWidget(account, room, emptyList()),
         ConfigureStep.ChooseWidget(

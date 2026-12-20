@@ -79,6 +79,15 @@ untested in the table below.
 in a cloud session without a device: it builds, its unit tests pass (icon link parsing, shortcut ids, presenter
 sync and app icon), and detekt, ktlint, lint and Konsist pass. **Nothing of it has run on a device yet.**
 
+### Finding the rooms that have widgets
+
+Setup ("Choose a room") lists only the rooms that have widgets, each with its widget names. They come from one
+filtered `/sync` (`MatrixClient.getStateEventsOfJoinedRoomsRaw`, `RoomStateReader.readAcrossJoinedRooms`): no
+timeline, presence, receipts or account data, only `im.vector.modular.widgets` and `m.widget` state, for every joined
+room. That is one request instead of one `/state` per room, and it does not disturb the SDK's own sync (no `since`, no
+stored filter, `set_presence=offline`). If the homeserver refuses it, every joined room is offered as before.
+Not yet seen on a device; on a very big account the homeserver may take a while to answer (timeout 120 s).
+
 ### Capabilities the app serves itself
 
 The Rust widget driver drops every capability it does not know, so a widget that requires one of them can never

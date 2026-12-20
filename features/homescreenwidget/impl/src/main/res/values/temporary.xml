@@ -10,6 +10,7 @@
     <string name="screen_home_screen_widget_configure_choose_widget">Choose a widget</string>
     <string name="screen_home_screen_widget_configure_no_session">Sign in to Element first, then add this widget again.</string>
     <string name="screen_home_screen_widget_configure_no_widgets">This room has no widgets.</string>
+    <string name="screen_home_screen_widget_configure_no_rooms_with_widgets">None of your rooms has widgets yet.</string>
     <string name="screen_home_screen_widget_configure_locked">Unlock Element first, then add this widget again.</string>
     <string name="screen_home_screen_widget_capabilities_title">Allow this widget?</string>
     <string name="screen_home_screen_widget_capabilities_intro">\"%1$s\" acts on your behalf in this room. Choose what it may do.</string>

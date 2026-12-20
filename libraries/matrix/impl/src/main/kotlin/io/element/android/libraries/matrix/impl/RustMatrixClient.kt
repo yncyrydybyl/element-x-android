@@ -855,6 +855,13 @@ class RustMatrixClient(
         }
     }
 
+    override suspend fun getStateEventsOfJoinedRoomsRaw(eventTypes: List<String>): Result<Map<RoomId, List<String>>> = withContext(sessionDispatcher) {
+        runCatchingExceptions {
+            RoomStateReader.readAcrossJoinedRooms(sessionProvider = { innerClient.session() }, eventTypes = eventTypes)
+                .mapKeys { (roomId, _) -> RoomId(roomId) }
+        }
+    }
+
     override suspend fun getTurnServersRaw(): Result<String> = withContext(sessionDispatcher) {
         runCatchingExceptions {
             RoomStateReader.readTurnServers(sessionProvider = { innerClient.session() })
