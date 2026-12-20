@@ -13,11 +13,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import dev.zacsweers.metro.Inject
 import io.element.android.features.homescreenwidget.impl.data.HomeScreenWidgetConfig
 import io.element.android.features.homescreenwidget.impl.data.RoomWidget
 import io.element.android.features.homescreenwidget.impl.data.RoomWidgetsRepository
+import io.element.android.features.homescreenwidget.impl.shortcut.WidgetShortcutTarget
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.room.BaseRoom
@@ -25,6 +27,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import timber.log.Timber
 import kotlin.time.Duration.Companion.seconds
 
@@ -45,10 +48,15 @@ class RoomWidgetsPresenter(
         // Incremented to load the widgets again right away
         var reloadRequest by remember { mutableIntStateOf(0) }
         val canAddToHomeScreen = remember { actions.canAddToHomeScreen() }
+        val canAddAppIcon = remember { actions.canAddAppIcon() }
+        val coroutineScope = rememberCoroutineScope()
 
         suspend fun load() {
             repository.getWidgets(client, room.roomId)
-                .onSuccess { widgets = it.toImmutableList() }
+                .onSuccess {
+                    widgets = it.toImmutableList()
+                    actions.syncShortcuts(room.sessionId.value, room.roomId.value, it.map { widget -> widget.toShortcutTarget() })
+                }
                 .onFailure { Timber.w(it, "Failed to load the widgets of ${room.roomId}") }
         }
 
@@ -77,6 +85,7 @@ class RoomWidgetsPresenter(
                     actions.open(event.widget.toConfig())
                 }
                 is RoomWidgetsEvent.AddToHomeScreen -> actions.addToHomeScreen(event.widget.toConfig())
+                is RoomWidgetsEvent.AddAppIcon -> coroutineScope.launch { actions.addAppIcon(event.widget.toShortcutTarget()) }
             }
         }
 
@@ -84,9 +93,12 @@ class RoomWidgetsPresenter(
             widgets = widgets,
             isListVisible = isListVisible,
             canAddToHomeScreen = canAddToHomeScreen,
+            canAddAppIcon = canAddAppIcon,
             eventSink = ::handleEvent,
         )
     }
+
+    private fun RoomWidget.toShortcutTarget() = WidgetShortcutTarget(config = toConfig(), url = url)
 
     private fun RoomWidget.toConfig() = HomeScreenWidgetConfig(
         sessionId = room.sessionId.value,

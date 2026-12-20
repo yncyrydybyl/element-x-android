@@ -10,6 +10,7 @@ package io.element.android.features.homescreenwidget.impl.room
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.homescreenwidget.impl.data.HomeScreenWidgetConfig
 import io.element.android.features.homescreenwidget.impl.data.RoomWidgetsRepository
+import io.element.android.features.homescreenwidget.impl.shortcut.WidgetShortcutTarget
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.test.A_ROOM_ID
 import io.element.android.libraries.matrix.test.A_ROOM_NAME
@@ -18,6 +19,8 @@ import io.element.android.libraries.matrix.test.FakeMatrixClient
 import io.element.android.libraries.matrix.test.room.FakeBaseRoom
 import io.element.android.tests.testutils.robolectric.RobolectricTest
 import io.element.android.tests.testutils.test
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 
@@ -82,6 +85,32 @@ class RoomWidgetsPresenterTest : RobolectricTest() {
         }
     }
 
+    @Test
+    fun `present - the shortcuts are synced with the widgets of the room`() = runTest {
+        val actions = FakeRoomWidgetActions()
+        val presenter = createPresenter(legacyEvents = listOf(dashboardEvent, callEvent), actions = actions)
+        presenter.test {
+            skipItems(2)
+            assertThat(actions.synced.single().map { it.config.widgetId to it.url }).containsExactly("dashboard" to "https://dash.example.org")
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `present - a widget can be added as an app icon`() = runTest {
+        val actions = FakeRoomWidgetActions()
+        val presenter = createPresenter(legacyEvents = listOf(dashboardEvent), actions = actions)
+        presenter.test {
+            skipItems(1)
+            val loaded = awaitItem()
+            assertThat(loaded.canAddAppIcon).isTrue()
+            loaded.eventSink(RoomWidgetsEvent.AddAppIcon(loaded.widgets.single()))
+            runCurrent()
+            assertThat(actions.appIcons.map { it.config.widgetName }).containsExactly("Team dashboard")
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     private fun createPresenter(
         legacyEvents: List<String>,
         actions: RoomWidgetActions = FakeRoomWidgetActions(),
@@ -108,5 +137,18 @@ private class FakeRoomWidgetActions : RoomWidgetActions {
 
     override fun addToHomeScreen(config: HomeScreenWidgetConfig) {
         addedToHomeScreen += config
+    }
+
+    val appIcons = mutableListOf<WidgetShortcutTarget>()
+    val synced = mutableListOf<List<WidgetShortcutTarget>>()
+
+    override fun canAddAppIcon() = true
+
+    override suspend fun addAppIcon(target: WidgetShortcutTarget) {
+        appIcons += target
+    }
+
+    override suspend fun syncShortcuts(sessionId: String, roomId: String, targets: List<WidgetShortcutTarget>) {
+        synced += targets
     }
 }

@@ -8,6 +8,7 @@
 package io.element.android.features.homescreenwidget.impl.room
 
 import android.net.Uri
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
@@ -45,13 +46,25 @@ fun RoomWidgetsBottomSheet(
             ListItem(
                 leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Extensions())),
                 supportingContent = { Text(widget.host(), maxLines = 1) },
-                trailingContent = if (state.canAddToHomeScreen) {
+                trailingContent = if (state.canAddToHomeScreen || state.canAddAppIcon) {
                     ListItemContent.Custom {
-                        IconButton(onClick = { state.eventSink(RoomWidgetsEvent.AddToHomeScreen(widget)) }) {
-                            Icon(
-                                imageVector = CompoundIcons.Home(),
-                                contentDescription = stringResource(R.string.screen_room_widgets_add_to_home_screen),
-                            )
+                        Row {
+                            if (state.canAddAppIcon) {
+                                IconButton(onClick = { state.eventSink(RoomWidgetsEvent.AddAppIcon(widget)) }) {
+                                    Icon(
+                                        imageVector = CompoundIcons.Grid(),
+                                        contentDescription = stringResource(R.string.screen_room_widgets_add_app_icon),
+                                    )
+                                }
+                            }
+                            if (state.canAddToHomeScreen) {
+                                IconButton(onClick = { state.eventSink(RoomWidgetsEvent.AddToHomeScreen(widget)) }) {
+                                    Icon(
+                                        imageVector = CompoundIcons.Home(),
+                                        contentDescription = stringResource(R.string.screen_room_widgets_add_to_home_screen),
+                                    )
+                                }
+                            }
                         }
                     }
                 } else {

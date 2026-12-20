@@ -13,6 +13,20 @@ including a local Claude Code session. Read it top to bottom before changing cod
 2. **Room header indicator.** In a room that has widgets, the top bar shows the widget icon with a count badge.
    Tapping it opens a bottom sheet listing the widgets. Each can be opened, or added to the home screen (house icon).
 3. **Room settings entry.** Room details show a "Widgets" row (with the count) in the room content section, opening the same list.
+4. **Widgets that feel like apps.** Android cannot add app-drawer entries at runtime (that needs an installed APK),
+   so the closest is:
+   - **App icon on the home screen** (grid icon in the sheet): a pinned shortcut with the widget's own icon and name that
+     opens the live widget directly. The launcher always asks the user to confirm. The app cannot delete pinned shortcuts,
+     only update or disable them.
+   - **Own task in Recents**: each widget runs in its own task (`FLAG_ACTIVITY_NEW_DOCUMENT`), labelled with the
+     widget name, its icon and its main colour (`TaskDescription`).
+   - **Recently used widgets** on a long-press of the Element X icon: the last 2 widgets opened, as dynamic shortcuts.
+     Capped at 2 because conversation shortcuts (`DefaultNotificationConversationService`) share the launcher's slots.
+   - **Lifecycle**: whenever a room's widget list loads, its shortcuts are renamed if the widget or room was renamed,
+     disabled ("This widget was removed from its room") if the widget is gone, and enabled again if it comes back.
+   - **Icon**: the widget page's `apple-touch-icon` / `<link rel=icon>` (biggest first, SVG skipped), then `/favicon.ico`,
+     else a letter on a colour tile. Only the page URL without query or fragment is fetched. Cached in
+     `filesDir/widget_icons`, failures retried after 24 h.
 
 Capabilities: the first time a widget asks for capabilities, a dialog asks the user. The decision is remembered per
 (session, room, widget) and per exact capability set. Background refreshes only get capabilities already approved.
@@ -34,6 +48,7 @@ If an Element PIN is set, the activities ask for unlock and no picture is ever r
 | `features/homescreenwidget/impl/appwidget` | `MatrixHomeScreenWidgetProvider`, `HomeScreenWidgetRenderer` (RemoteViews), `HomeScreenWidgetPinner`. |
 | `features/homescreenwidget/impl/snapshot` | `WidgetSnapshotWorker` + `OffscreenWidgetRenderer` (background refresh, best effort). |
 | `features/homescreenwidget/impl/room` | Presenter/state/views behind the header indicator and settings row. |
+| `features/homescreenwidget/impl/shortcut` | `WidgetIconProvider` + `WidgetIconLinks` (icon), `WidgetShortcutManager` (pinned/dynamic shortcuts, sync). |
 | `features/messages/impl/MessagesNode.kt`, `MessagesView.kt` | `roomWidgetsIndicator` slot in the top bar actions. |
 | `features/roomdetails/impl/RoomDetailsNode.kt`, `RoomDetailsView.kt` | `roomWidgetsItem` slot after "Polls". |
 | `features/homescreenwidget/tools/seed-marcade-widgets.mjs` | Adds all Marcade catalog widgets to a test room. |
@@ -59,6 +74,10 @@ real homeserver seeded with the 55 Marcade widgets plus the 40C3 Fahrplan:
 
 Still not verified anywhere: a physical phone (only Waydroid was available), and the widgets listed as
 untested in the table below.
+
+"Widgets that feel like apps" (app icon, Recents, recently used shortcuts, shortcut sync, icon fetching) was added
+in a cloud session without a device: it builds, its unit tests pass (icon link parsing, shortcut ids, presenter
+sync and app icon), and detekt, ktlint, lint and Konsist pass. **Nothing of it has run on a device yet.**
 
 ### The widget runs in a frame
 
@@ -115,7 +134,15 @@ so they do not need the "repair registration" step. Use a dedicated test room: t
 4. **Add to home screen** from the sheet: the launcher offers to place it; it shows the widget name and room.
 5. **Picture**: open the live widget, wait ~5 s, leave; the home screen widget now shows a picture.
 6. **Refresh button** on the home screen widget: after ~30 s the picture updates (background render), or at least stays.
-7. **Deny path**: clear app data, open again, press "Deny": the widget loads but gets no capabilities, and nothing crashes.
+7. **App icon** (grid icon in the sheet): confirm the launcher dialog; the icon shows the widget's favicon (or a letter tile)
+   and its name; tapping it opens the live widget without going through the room.
+8. **Recents**: with the widget open, the Recents screen shows a separate card named after the widget, with its icon and colour.
+9. **Recently used**: after opening two widgets, long-press the Element X Widgets icon; both are listed. Open a third; only the
+   last two remain, and conversation shortcuts are still there.
+10. **Rename / remove**: rename the widget in Element Web (or re-run the seed script with another name), open the room's widget
+   list; the app icon label updates. Remove the widget from the room, open the list again; tapping the app icon now shows
+   "This widget was removed from its room". Add it back; the icon works again.
+11. **Deny path**: clear app data, open again, press "Deny": the widget loads but gets no capabilities, and nothing crashes.
 
 Collect logs with `adb logcat | grep -iE "widget|PixelCopy|Timber"`.
 
@@ -134,22 +161,22 @@ Collect logs with `adb logcat | grep -iE "widget|PixelCopy|Timber"`.
 
 ### 4. Results
 
-| Widget | Header | Opens & works | Settings | Pin | Picture | Notes |
-|---|---|---|---|---|---|---|
-| com.beeper.do-it | | | | | | backend required |
-| com.beeper.example | | | | | | |
-| com.beeper.summarizer | | | | | | backend required |
-| de.dtn10.matrix-search | | | | | | backend required, OpenID, navigate |
-| de.fitgets.maengelmelder | ok | ok | ok | ok | ok | |
-| de.fitgets.* (19 others) | ok | | ok | | | smoke-tested through the list only |
-| de.minagawa.40c3-fahrplan | ok | ok | ok | ok | ok | reads and writes its own state event |
-| de.minagawa.pdf-viewer | ok | | ok | | | E2EE attachments, download_file |
-| de.minagawa.people-list | ok | | ok | | | |
-| de.minagawa.ultimate-lists | ok | | ok | | | MatrixRTC |
-| net.nordeck.barcamp | ok | | ok | | | stuck on its own "Loading…" before the frame; retest |
-| net.nordeck.neoboard | ok | | ok | | | WebRTC / TURN |
-| net.nordeck.poll | ok | ok | ok | | | NeoChoice; read_relations not exercised yet |
-| weeman.planning-poker | ok | ok | ok | | | |
+| Widget | Header | Opens & works | Settings | Pin | Picture | App icon | Notes |
+|---|---|---|---|---|---|---|---|
+| com.beeper.do-it | | | | | | | backend required |
+| com.beeper.example | | | | | | | |
+| com.beeper.summarizer | | | | | | | backend required |
+| de.dtn10.matrix-search | | | | | | | backend required, OpenID, navigate |
+| de.fitgets.maengelmelder | ok | ok | ok | ok | ok | | |
+| de.fitgets.* (19 others) | ok | | ok | | | | smoke-tested through the list only |
+| de.minagawa.40c3-fahrplan | ok | ok | ok | ok | ok | | reads and writes its own state event |
+| de.minagawa.pdf-viewer | ok | | ok | | | | E2EE attachments, download_file |
+| de.minagawa.people-list | ok | | ok | | | | |
+| de.minagawa.ultimate-lists | ok | | ok | | | | MatrixRTC |
+| net.nordeck.barcamp | ok | | ok | | | | stuck on its own "Loading…" before the frame; retest |
+| net.nordeck.neoboard | ok | | ok | | | | WebRTC / TURN |
+| net.nordeck.poll | ok | ok | ok | | | | NeoChoice; read_relations not exercised yet |
+| weeman.planning-poker | ok | ok | ok | | | | |
 
 Answer the capability dialog promptly: `@matrix-widget-toolkit` times its own request out after about ten
 seconds, and a widget left waiting shows "Missing capabilities" or its own loading screen for good.
@@ -160,9 +187,13 @@ seconds, and a widget left waiting shows "Missing capabilities" or its own loadi
 2. ~~Show the capabilities in readable wording rather than raw event types, and allow granting a subset.~~ Done.
 3. ~~Refresh the widget list when the room's widget state changes rather than only when a screen opens.~~ Done
    while the list is on screen; a room reports nothing when its widgets change, so it is a ten second re-read.
-4. Handle logout and widget removal (currently the home screen widget only shows an error when tapped).
+4. Handle logout (home screen widget and shortcuts). Widget removal is handled for shortcuts (disabled with a
+   message), not yet for the home screen widget, which only shows an error when tapped.
 5. Widget API actions the Rust driver may not answer: `read_relations`, `upload_file` / `download_file`,
    `navigate`, `get_openid`, `send_to_device`, TURN. The app side of files, links, popups and camera or
    microphone permission is in place (`WidgetHostCallbacks`); what remains is the driver.
-6. If this goes upstream to element-hq: split into PRs of at most 500 production lines (SDK layer first), move strings
+6. Test "Widgets that feel like apps" (checks 7–10 above) on a device. Shortcut sync only runs when a room's widget
+   list loads; consider also running it from the background snapshot worker. The widget icon could also be shown
+   in the room sheet and the live widget's top bar, now that `WidgetIconProvider` exists.
+7. If this goes upstream to element-hq: split into PRs of at most 500 production lines (SDK layer first), move strings
    from `temporary.xml` through Localazy, and revert the debug application id and icon changes, which are fork-only.

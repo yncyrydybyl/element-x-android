@@ -14,6 +14,7 @@ data class RoomWidgetsState(
     val widgets: ImmutableList<RoomWidget>,
     val isListVisible: Boolean,
     val canAddToHomeScreen: Boolean,
+    val canAddAppIcon: Boolean,
     val eventSink: (RoomWidgetsEvent) -> Unit,
 )
 
@@ -22,4 +23,5 @@ sealed interface RoomWidgetsEvent {
     data object HideList : RoomWidgetsEvent
     data class Open(val widget: RoomWidget) : RoomWidgetsEvent
     data class AddToHomeScreen(val widget: RoomWidget) : RoomWidgetsEvent
+    data class AddAppIcon(val widget: RoomWidget) : RoomWidgetsEvent
 }

@@ -24,8 +24,8 @@ internal class RoomWidgetsStatePreviewParam : PreviewParameterProvider<RoomWidge
         ),
     )
     override val values = sequenceOf(
-        RoomWidgetsState(widgets = widgets, isListVisible = false, canAddToHomeScreen = true, eventSink = {}),
-        RoomWidgetsState(widgets = widgets, isListVisible = true, canAddToHomeScreen = true, eventSink = {}),
-        RoomWidgetsState(widgets = widgets, isListVisible = true, canAddToHomeScreen = false, eventSink = {}),
+        RoomWidgetsState(widgets = widgets, isListVisible = false, canAddToHomeScreen = true, canAddAppIcon = true, eventSink = {}),
+        RoomWidgetsState(widgets = widgets, isListVisible = true, canAddToHomeScreen = true, canAddAppIcon = true, eventSink = {}),
+        RoomWidgetsState(widgets = widgets, isListVisible = true, canAddToHomeScreen = false, canAddAppIcon = false, eventSink = {}),
     )
 }

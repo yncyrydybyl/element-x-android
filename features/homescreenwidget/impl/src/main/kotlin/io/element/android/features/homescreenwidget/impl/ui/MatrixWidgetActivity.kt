@@ -8,6 +8,7 @@
 package io.element.android.features.homescreenwidget.impl.ui
 
 import android.Manifest
+import android.app.ActivityManager
 import android.appwidget.AppWidgetManager
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -17,6 +18,7 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.net.Uri
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -54,6 +56,10 @@ import io.element.android.features.homescreenwidget.impl.host.LoadedMatrixWidget
 import io.element.android.features.homescreenwidget.impl.host.MatrixWidgetLoader
 import io.element.android.features.homescreenwidget.impl.host.WidgetHostCallbacks
 import io.element.android.features.homescreenwidget.impl.host.WidgetWebViewBridge
+import io.element.android.features.homescreenwidget.impl.shortcut.WidgetIcon
+import io.element.android.features.homescreenwidget.impl.shortcut.WidgetIconProvider
+import io.element.android.features.homescreenwidget.impl.shortcut.WidgetShortcutManager
+import io.element.android.features.homescreenwidget.impl.shortcut.WidgetShortcutTarget
 import io.element.android.features.lockscreen.api.LockScreenEntryPoint
 import io.element.android.features.lockscreen.api.LockScreenLockState
 import io.element.android.features.lockscreen.api.LockScreenService
@@ -90,6 +96,8 @@ class MatrixWidgetActivity : AppCompatActivity(), WidgetHostCallbacks {
     @Inject lateinit var featureFlagService: FeatureFlagService
     @Inject lateinit var enterpriseService: EnterpriseService
     @Inject lateinit var buildMeta: BuildMeta
+    @Inject lateinit var iconProvider: WidgetIconProvider
+    @Inject lateinit var shortcutManager: WidgetShortcutManager
 
     private lateinit var config: HomeScreenWidgetConfig
     private lateinit var approver: InteractiveCapabilitiesApprover
@@ -119,6 +127,7 @@ class MatrixWidgetActivity : AppCompatActivity(), WidgetHostCallbacks {
         }
         approver = InteractiveCapabilitiesApprover(store, config.widgetKey)
         setupLockManagement()
+        setTaskLabel(config.widgetName)
         lifecycleScope.launch { lockScreenService.isPinSetup().collect { isPinSetup = it } }
         loadWidget()
 
@@ -166,13 +175,46 @@ class MatrixWidgetActivity : AppCompatActivity(), WidgetHostCallbacks {
         lifecycleScope.launch {
             val isDarkTheme = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
             widgetState.value = loader.load(config, isDarkTheme, approver).fold(
-                onSuccess = { AsyncData.Success(it) },
+                onSuccess = {
+                    onWidgetLoaded(it)
+                    AsyncData.Success(it)
+                },
                 onFailure = {
                     Timber.e(it, "Failed to load widget ${config.widgetId} of ${config.roomId}")
                     AsyncData.Failure(it)
                 },
             )
         }
+    }
+
+    /**
+     * Makes the widget look like an app: its own icon and colour in the recent apps, and a shortcut on the app icon.
+     */
+    private fun onWidgetLoaded(widget: LoadedMatrixWidget) {
+        lifecycleScope.launch {
+            val icon = iconProvider.getIcon(config.widgetKey, config.widgetName, widget.url)
+            setTaskIcon(icon)
+            shortcutManager.reportOpened(WidgetShortcutTarget(config, widget.url), icon)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun setTaskLabel(label: String) {
+        setTaskDescription(ActivityManager.TaskDescription(label))
+    }
+
+    @Suppress("DEPRECATION")
+    private fun setTaskIcon(icon: WidgetIcon) {
+        val description = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
+            ActivityManager.TaskDescription.Builder()
+                .setLabel(config.widgetName)
+                .setIcon(Icon.createWithBitmap(icon.bitmap))
+                .setPrimaryColor(icon.color)
+                .build()
+        } else {
+            ActivityManager.TaskDescription(config.widgetName, icon.bitmap, icon.color)
+        }
+        setTaskDescription(description)
     }
 
     private fun onWebViewCreated(webView: WebView, widget: LoadedMatrixWidget) {
