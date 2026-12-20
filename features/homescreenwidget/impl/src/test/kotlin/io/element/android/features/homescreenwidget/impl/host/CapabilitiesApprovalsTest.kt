@@ -38,9 +38,9 @@ class CapabilitiesApprovalsTest : RobolectricTest() {
 
     @Test
     fun `asking for no capability needs no approval`() {
-        val empty = capabilities.copy(read = emptyList())
-        assertThat(StoredCapabilitiesApprover(store, "key").approve(empty)).isEqualTo(empty)
-        assertThat(InteractiveCapabilitiesApprover(store, "key").approve(empty)).isEqualTo(empty)
+        val noCapabilities = capabilities.copy(read = emptyList())
+        assertThat(StoredCapabilitiesApprover(store, "key").approve(noCapabilities)).isEqualTo(noCapabilities)
+        assertThat(InteractiveCapabilitiesApprover(store, "key").approve(noCapabilities)).isEqualTo(noCapabilities)
     }
 
     @Test

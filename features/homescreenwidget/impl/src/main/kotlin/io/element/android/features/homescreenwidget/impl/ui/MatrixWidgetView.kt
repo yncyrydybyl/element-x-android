@@ -43,6 +43,7 @@ import io.element.android.libraries.designsystem.theme.components.Scaffold
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.TopAppBar
 import io.element.android.libraries.matrix.api.widget.MatrixWidgetCapabilities
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 
 @Composable
@@ -50,7 +51,7 @@ fun MatrixWidgetView(
     title: String,
     subtitle: String,
     widgetState: AsyncData<LoadedMatrixWidget>,
-    pendingCapabilities: List<WidgetCapabilityGroup>?,
+    pendingCapabilities: ImmutableList<WidgetCapabilityGroup>?,
     onCapabilitiesAnswer: (Set<WidgetCapabilityKind>) -> Unit,
     onCreateWebView: (WebView, LoadedMatrixWidget) -> Unit,
     onReload: () -> Unit,
@@ -121,7 +122,7 @@ fun MatrixWidgetView(
 @Composable
 private fun CapabilitiesDialog(
     widgetName: String,
-    groups: List<WidgetCapabilityGroup>,
+    groups: ImmutableList<WidgetCapabilityGroup>,
     onAnswer: (Set<WidgetCapabilityKind>) -> Unit,
 ) {
     val options = groups.map { group ->
@@ -191,7 +192,7 @@ internal fun MatrixWidgetViewPreview(@PreviewParameter(MatrixWidgetCapabilitiesP
         subtitle = "Engineering",
         // Without a pending request, show the error state; the loading state stays visible behind the dialog
         widgetState = if (capabilities == null) AsyncData.Failure(Exception("Not found")) else AsyncData.Loading(),
-        pendingCapabilities = capabilities?.group(),
+        pendingCapabilities = capabilities?.group()?.toImmutableList(),
         onCapabilitiesAnswer = {},
         onCreateWebView = { _, _ -> },
         onReload = {},

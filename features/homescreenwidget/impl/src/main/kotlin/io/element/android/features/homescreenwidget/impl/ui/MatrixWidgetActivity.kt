@@ -17,8 +17,8 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.net.Uri
 import android.graphics.drawable.Icon
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -73,6 +73,7 @@ import io.element.android.libraries.designsystem.theme.ElementThemeApp
 import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -147,7 +148,7 @@ class MatrixWidgetActivity : AppCompatActivity(), WidgetHostCallbacks {
                     title = config.widgetName,
                     subtitle = config.roomName,
                     widgetState = widgetState.value,
-                    pendingCapabilities = pendingRequest?.groups,
+                    pendingCapabilities = pendingRequest?.groups?.toImmutableList(),
                     onCapabilitiesAnswer = approver::answer,
                     onCreateWebView = ::onWebViewCreated,
                     onReload = ::reload,
