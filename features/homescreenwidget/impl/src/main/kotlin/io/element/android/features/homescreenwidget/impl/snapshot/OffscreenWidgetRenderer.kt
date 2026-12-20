@@ -55,7 +55,11 @@ class OffscreenWidgetRenderer(
                     }
                     // Give the widget time to fetch its data through the widget API and draw it
                     delay(SETTLE_DELAY_MS)
-                    createBitmap(widthPx, heightPx).also { webView.draw(Canvas(it)) }
+                    createBitmap(widthPx, heightPx)
+                        .apply { webView.draw(Canvas(this)) }
+                        // Some WebView versions draw nothing when not on screen: keep the previous picture rather than a blank one
+                        .takeUnless { it.isBlank() }
+                        .also { if (it == null) Timber.w("Off screen render of the widget is blank") }
                 } finally {
                     bridge.stop()
                 }
@@ -65,7 +69,20 @@ class OffscreenWidgetRenderer(
         }
     }
 
+    private fun Bitmap.isBlank(): Boolean {
+        val first = getPixel(0, 0)
+        val stepX = (width / SAMPLES).coerceAtLeast(1)
+        val stepY = (height / SAMPLES).coerceAtLeast(1)
+        for (x in 0 until width step stepX) {
+            for (y in 0 until height step stepY) {
+                if (getPixel(x, y) != first) return false
+            }
+        }
+        return true
+    }
+
     private companion object {
+        const val SAMPLES = 24
         const val LOAD_TIMEOUT_MS = 30_000L
         const val SETTLE_DELAY_MS = 5_000L
     }

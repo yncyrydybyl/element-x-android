@@ -48,6 +48,7 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(projects.features.call.api)
     implementation(projects.features.startchat.api)
+    implementation(projects.features.homescreenwidget.api)
     implementation(projects.features.leaveroom.api)
     implementation(projects.features.userprofile.shared)
     implementation(projects.services.analytics.compose)

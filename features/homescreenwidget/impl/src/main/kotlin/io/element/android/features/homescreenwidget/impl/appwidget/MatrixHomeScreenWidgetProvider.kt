@@ -12,11 +12,14 @@ import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
 import dev.zacsweers.metro.Inject
+import io.element.android.features.homescreenwidget.impl.data.HomeScreenWidgetConfig
 import io.element.android.features.homescreenwidget.impl.data.HomeScreenWidgetStore
 import io.element.android.features.homescreenwidget.impl.data.WidgetSnapshotStore
 import io.element.android.features.homescreenwidget.impl.di.HomeScreenWidgetBindings
 import io.element.android.features.homescreenwidget.impl.snapshot.WidgetSnapshotScheduler
 import io.element.android.libraries.architecture.bindings
+import io.element.android.libraries.core.data.tryOrNull
+import kotlinx.serialization.json.Json
 
 /**
  * The home screen widget that shows a Matrix widget of a room.
@@ -39,6 +42,10 @@ class MatrixHomeScreenWidgetProvider : AppWidgetProvider() {
             }
             return
         }
+        if (intent.action == ACTION_PINNED) {
+            onPinned(intent)
+            return
+        }
         super.onReceive(context, intent)
     }
 
@@ -54,7 +61,18 @@ class MatrixHomeScreenWidgetProvider : AppWidgetProvider() {
         }
     }
 
+    private fun onPinned(intent: Intent) {
+        val appWidgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        val config = intent.getStringExtra(EXTRA_CONFIG)?.let { tryOrNull { Json.decodeFromString<HomeScreenWidgetConfig>(it) } }
+        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID || config == null) return
+        store.setConfig(appWidgetId, config)
+        renderer.render(appWidgetId)
+        snapshotScheduler.refresh(listOf(appWidgetId))
+    }
+
     companion object {
         const val ACTION_REFRESH = "io.element.android.features.homescreenwidget.REFRESH"
+        const val ACTION_PINNED = "io.element.android.features.homescreenwidget.PINNED"
+        const val EXTRA_CONFIG = "matrix_widget_config"
     }
 }

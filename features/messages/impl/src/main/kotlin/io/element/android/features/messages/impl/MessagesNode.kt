@@ -29,6 +29,7 @@ import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedInject
 import io.element.android.annotations.ContributesNode
 import io.element.android.compound.theme.ElementTheme
+import io.element.android.features.homescreenwidget.api.RoomWidgetsRenderer
 import io.element.android.features.knockrequests.api.banner.KnockRequestsBannerRenderer
 import io.element.android.features.messages.impl.actionlist.ActionListPresenter
 import io.element.android.features.messages.impl.actionlist.model.TimelineItemActionPostProcessor
@@ -100,6 +101,7 @@ class MessagesNode(
     private val mediaPlayer: MediaPlayer,
     private val permalinkParser: PermalinkParser,
     private val knockRequestsBannerRenderer: KnockRequestsBannerRenderer,
+    private val roomWidgetsRenderer: RoomWidgetsRenderer,
     private val roomMemberModerationRenderer: RoomMemberModerationRenderer,
     private val eventContentValidationCache: EventContentValidationCache,
     private val emojiPickerRenderer: EmojiPickerRenderer,
@@ -331,6 +333,9 @@ class MessagesNode(
                         modifier = Modifier,
                         onViewRequestsClick = callback::navigateToKnockRequestsList,
                     )
+                },
+                roomWidgetsIndicator = {
+                    roomWidgetsRenderer.HeaderIndicator(modifier = Modifier)
                 },
                 customReactionBottomSheet = {
                     CustomReactionBottomSheet(

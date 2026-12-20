@@ -79,6 +79,7 @@ dependencies {
     implementation(libs.vanniktech.blurhash)
     implementation(libs.telephoto.zoomableimage)
     implementation(libs.matrix.emojibase.bindings)
+    implementation(projects.features.homescreenwidget.api)
     implementation(projects.features.knockrequests.api)
     implementation(projects.features.roommembermoderation.api)
 

@@ -20,4 +20,10 @@
     <string name="screen_home_screen_widget_capabilities_allow">Allow</string>
     <string name="screen_home_screen_widget_capabilities_deny">Deny</string>
     <string name="screen_home_screen_widget_load_error">The widget could not be loaded.</string>
+    <string name="screen_room_widgets_title">Widgets</string>
+    <string name="screen_room_widgets_add_to_home_screen">Add to home screen</string>
+    <plurals name="a11y_room_widgets_count">
+        <item quantity="one">%1$d widget in this room</item>
+        <item quantity="other">%1$d widgets in this room</item>
+    </plurals>
 </resources>

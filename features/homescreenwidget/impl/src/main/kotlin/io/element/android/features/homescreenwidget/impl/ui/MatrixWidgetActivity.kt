@@ -47,15 +47,18 @@ import io.element.android.features.lockscreen.api.LockScreenService
 import io.element.android.features.lockscreen.api.handleSecureFlag
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.architecture.bindings
+import io.element.android.libraries.core.data.tryOrNull
 import io.element.android.libraries.core.meta.BuildMeta
 import io.element.android.libraries.designsystem.theme.ElementThemeApp
 import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 import timber.log.Timber
 
 /**
@@ -81,17 +84,23 @@ class MatrixWidgetActivity : AppCompatActivity() {
     private var bridge: WidgetWebViewBridge? = null
     private var isPageLoaded = false
 
+    // Until we know, assume a PIN is set, so nothing is put on the home screen by mistake
+    private var isPinSetup = true
+    private var periodicSnapshotJob: Job? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         bindings<HomeScreenWidgetBindings>().inject(this)
         val appWidgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
-        config = store.getConfig(appWidgetId) ?: run {
+        val directConfig = intent.getStringExtra(EXTRA_CONFIG)?.let { tryOrNull { Json.decodeFromString<HomeScreenWidgetConfig>(it) } }
+        config = directConfig ?: store.getConfig(appWidgetId) ?: run {
             Timber.w("No configuration for home screen widget $appWidgetId")
             finish()
             return
         }
         approver = InteractiveCapabilitiesApprover(store, config.widgetKey)
         setupLockManagement()
+        lifecycleScope.launch { lockScreenService.isPinSetup().collect { isPinSetup = it } }
         loadWidget()
 
         setContent {
@@ -153,7 +162,10 @@ class MatrixWidgetActivity : AppCompatActivity() {
         bridge = WidgetWebViewBridge(
             webView = webView,
             driver = widget.driver,
-            onPageLoaded = { isPageLoaded = true },
+            onPageLoaded = {
+                isPageLoaded = true
+                startPeriodicSnapshots()
+            },
             onError = { Timber.w("Widget page failed to load: $it") },
         ).apply { start(lifecycleScope, widget.url) }
     }
@@ -171,9 +183,27 @@ class MatrixWidgetActivity : AppCompatActivity() {
         webView = null
     }
 
+    /**
+     * Takes pictures while the widget is on screen: the window may already be gone by the time the user has left.
+     */
+    private fun startPeriodicSnapshots() {
+        periodicSnapshotJob?.cancel()
+        periodicSnapshotJob = lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                // Give the widget time to fetch its data and draw it
+                delay(FIRST_SNAPSHOT_DELAY_MS)
+                while (true) {
+                    takeSnapshot()
+                    delay(SNAPSHOT_INTERVAL_MS)
+                }
+            }
+        }
+    }
+
     override fun onPause() {
-        super.onPause()
+        // Capture right away, while the window is still visible
         takeSnapshot()
+        super.onPause()
     }
 
     override fun onDestroy() {
@@ -184,20 +214,23 @@ class MatrixWidgetActivity : AppCompatActivity() {
     }
 
     private fun takeSnapshot() {
-        val webView = webView?.takeIf { isPageLoaded && it.width > 0 && it.height > 0 } ?: return
-        lifecycleScope.launch {
-            if (lockScreenService.isPinSetup().first()) return@launch
-            val bitmap = createBitmap(webView.width, webView.height)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val location = IntArray(2).also { webView.getLocationInWindow(it) }
-                val rect = android.graphics.Rect(location[0], location[1], location[0] + webView.width, location[1] + webView.height)
+        if (isPinSetup) return
+        val webView = webView?.takeIf { isPageLoaded && it.isAttachedToWindow && it.width > 0 && it.height > 0 } ?: return
+        val bitmap = createBitmap(webView.width, webView.height)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val location = IntArray(2).also { webView.getLocationInWindow(it) }
+            val rect = android.graphics.Rect(location[0], location[1], location[0] + webView.width, location[1] + webView.height)
+            try {
                 PixelCopy.request(window, rect, bitmap, { result ->
                     if (result == PixelCopy.SUCCESS) saveSnapshot(bitmap) else Timber.w("PixelCopy failed: $result")
                 }, Handler(Looper.getMainLooper()))
-            } else {
-                webView.draw(Canvas(bitmap))
-                saveSnapshot(bitmap)
+            } catch (e: IllegalArgumentException) {
+                // The window has no surface any more
+                Timber.w(e, "Could not capture the widget")
             }
+        } else {
+            webView.draw(Canvas(bitmap))
+            saveSnapshot(bitmap)
         }
     }
 
@@ -215,6 +248,19 @@ class MatrixWidgetActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val EXTRA_CONFIG = "matrix_widget_config"
+        private const val FIRST_SNAPSHOT_DELAY_MS = 4_000L
+        private const val SNAPSHOT_INTERVAL_MS = 30_000L
+
+        /** Opens a widget of a room directly, whether or not it is on the home screen. */
+        fun newIntent(context: Context, config: HomeScreenWidgetConfig): Intent {
+            return Intent(context, MatrixWidgetActivity::class.java)
+                .putExtra(EXTRA_CONFIG, Json.encodeToString(config))
+                // One task per Matrix widget
+                .setData(android.net.Uri.parse("matrixwidget://room/${android.net.Uri.encode(config.widgetKey)}"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NEW_DOCUMENT)
+        }
+
         fun newIntent(context: Context, appWidgetId: Int): Intent {
             return Intent(context, MatrixWidgetActivity::class.java)
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)

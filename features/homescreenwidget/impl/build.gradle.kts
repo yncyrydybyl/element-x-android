@@ -41,6 +41,9 @@ dependencies {
     implementation(libs.androidx.workmanager.runtime)
     implementation(libs.serialization.json)
 
+    api(projects.features.homescreenwidget.api)
+    implementation(libs.kotlinx.collections.immutable)
+
     testCommonDependencies(libs)
     testImplementation(projects.libraries.matrix.test)
 }
