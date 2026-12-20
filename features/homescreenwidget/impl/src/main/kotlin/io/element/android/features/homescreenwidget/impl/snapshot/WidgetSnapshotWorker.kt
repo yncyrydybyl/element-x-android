@@ -72,9 +72,15 @@ class WidgetSnapshotWorker(
     private fun widgetSizePx(appWidgetId: Int): Pair<Int, Int> {
         val options = AppWidgetManager.getInstance(context).getAppWidgetOptions(appWidgetId)
         val density = context.resources.displayMetrics.density
-        val widthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH).takeIf { it > 0 } ?: DEFAULT_WIDTH_DP
+        // The home screen keeps two sizes for a widget, one for each way the phone is held, and gives the narrower
+        // width with the taller height. Taking the widest with the tallest would describe a shape it never has, and
+        // the picture would be drawn to the wrong proportions and come out with a band of nothing beside it.
+        val portrait = context.resources.configuration.orientation != Configuration.ORIENTATION_LANDSCAPE
+        val widthKey = if (portrait) AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH
+        val heightKey = if (portrait) AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT
+        val widthDp = options.getInt(widthKey).takeIf { it > 0 } ?: DEFAULT_WIDTH_DP
         // Remove the header of the home screen widget
-        val heightDp = (options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: DEFAULT_HEIGHT_DP) - HEADER_HEIGHT_DP
+        val heightDp = (options.getInt(heightKey).takeIf { it > 0 } ?: DEFAULT_HEIGHT_DP) - HEADER_HEIGHT_DP
         return (widthDp * density).toInt() to (heightDp.coerceAtLeast(MIN_HEIGHT_DP) * density).toInt()
     }
 
