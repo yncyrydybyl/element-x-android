@@ -59,6 +59,22 @@ class CapabilitiesApprovalsTest : RobolectricTest() {
     }
 
     @Test
+    fun `what the app serves itself is asked about with the rest, and granted through the host capabilities`() {
+        val hostCapabilities = HostCapabilities().apply { requested = setOf(HostCapabilities.TURN_SERVERS) }
+        val approver = InteractiveCapabilitiesApprover(store, "key", hostCapabilities)
+        val sdkThread = thread { approver.approve(capabilities) }
+        while (approver.pendingRequest.value == null) Thread.sleep(10)
+        assertThat(approver.pendingRequest.value?.groups?.map { it.kind }).contains(WidgetCapabilityKind.TurnServers)
+        approver.answerAll(true)
+        sdkThread.join()
+        assertThat(hostCapabilities.granted).containsExactly(HostCapabilities.TURN_SERVERS)
+        // The background refresh, with the same request, gets the same
+        val background = HostCapabilities().apply { requested = setOf(HostCapabilities.TURN_SERVERS) }
+        StoredCapabilitiesApprover(store, "key", background).approve(capabilities)
+        assertThat(background.granted).containsExactly(HostCapabilities.TURN_SERVERS)
+    }
+
+    @Test
     fun `an answer from before the groups is asked again, not read as a refusal`() {
         // What an older version of the app wrote: the fingerprint of what was asked, and nothing about the groups
         val fingerprint = capabilities.fingerprint()

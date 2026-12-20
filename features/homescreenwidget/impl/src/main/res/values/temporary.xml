@@ -21,6 +21,8 @@
     <string name="screen_home_screen_widget_capability_to_device">Messages sent straight to your devices</string>
     <string name="screen_home_screen_widget_capability_own_data">Its own data in this room</string>
     <string name="screen_home_screen_widget_capability_download">Download files from this room</string>
+    <string name="screen_home_screen_widget_capability_upload">Upload files to your homeserver</string>
+    <string name="screen_home_screen_widget_capability_turn_servers">Connect to other participants directly, through your homeserver\'s call relay</string>
     <string name="screen_home_screen_widget_capability_delayed">Send events later, on its own</string>
     <string name="screen_home_screen_widget_capability_client">Know it runs inside Element</string>
     <string name="screen_home_screen_widget_capability_read_and_send">See and send</string>

@@ -22,6 +22,8 @@ enum class WidgetCapabilityKind {
     ToDevice,
     OwnData,
     Download,
+    Upload,
+    TurnServers,
     DelayedEvents,
     ClientInfo,
 }

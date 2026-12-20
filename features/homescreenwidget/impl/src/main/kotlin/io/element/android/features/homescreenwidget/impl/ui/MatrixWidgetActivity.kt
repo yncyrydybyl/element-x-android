@@ -224,6 +224,7 @@ class MatrixWidgetActivity : AppCompatActivity(), WidgetHostCallbacks {
         bridge = WidgetWebViewBridge(
             webView = webView,
             driver = widget.driver,
+            hostActions = widget.hostActions,
             host = this,
             onPageLoaded = {
                 isPageLoaded = true

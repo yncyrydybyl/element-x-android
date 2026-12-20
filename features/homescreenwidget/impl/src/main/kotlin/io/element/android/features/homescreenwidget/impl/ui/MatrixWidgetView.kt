@@ -154,6 +154,8 @@ private fun WidgetCapabilityGroup.title(): String = when (kind) {
     WidgetCapabilityKind.ToDevice -> stringResource(R.string.screen_home_screen_widget_capability_to_device)
     WidgetCapabilityKind.OwnData -> stringResource(R.string.screen_home_screen_widget_capability_own_data)
     WidgetCapabilityKind.Download -> stringResource(R.string.screen_home_screen_widget_capability_download)
+    WidgetCapabilityKind.Upload -> stringResource(R.string.screen_home_screen_widget_capability_upload)
+    WidgetCapabilityKind.TurnServers -> stringResource(R.string.screen_home_screen_widget_capability_turn_servers)
     WidgetCapabilityKind.DelayedEvents -> stringResource(R.string.screen_home_screen_widget_capability_delayed)
     WidgetCapabilityKind.ClientInfo -> stringResource(R.string.screen_home_screen_widget_capability_client)
 }

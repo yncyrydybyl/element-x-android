@@ -14,7 +14,6 @@ import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.matrix.api.MatrixClientProvider
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
-import io.element.android.libraries.matrix.api.widget.MatrixWidgetCapabilitiesApprover
 import io.element.android.libraries.matrix.api.widget.MatrixWidgetDriver
 import io.element.android.libraries.matrix.api.widget.MatrixWidgetSettings
 import java.util.Locale
@@ -25,6 +24,7 @@ import java.util.Locale
 data class LoadedMatrixWidget(
     val url: String,
     val driver: MatrixWidgetDriver,
+    val hostActions: HostWidgetActions,
 )
 
 /**
@@ -38,7 +38,7 @@ class MatrixWidgetLoader(
     suspend fun load(
         config: HomeScreenWidgetConfig,
         isDarkTheme: Boolean,
-        capabilitiesApprover: MatrixWidgetCapabilitiesApprover,
+        capabilitiesApprover: WidgetCapabilitiesApprover,
     ): Result<LoadedMatrixWidget> = runCatchingExceptions {
         val client = matrixClientProvider.getOrRestore(SessionId(config.sessionId)).getOrThrow()
         val roomId = RoomId(config.roomId)
@@ -56,7 +56,7 @@ class MatrixWidgetLoader(
             theme = if (isDarkTheme) "dark" else "light",
         ).getOrThrow()
         val driver = room.getWidgetDriver(settings, capabilitiesApprover).getOrThrow()
-        LoadedMatrixWidget(url = url, driver = driver)
+        LoadedMatrixWidget(url = url, driver = driver, hostActions = HostWidgetActions(client, capabilitiesApprover.hostCapabilities))
     }
 
     private companion object {

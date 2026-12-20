@@ -43,6 +43,7 @@ class OffscreenWidgetRenderer(
                 val bridge = WidgetWebViewBridge(
                     webView = webView,
                     driver = widget.driver,
+                    hostActions = widget.hostActions,
                     onPageLoaded = { pageLoaded.complete(true) },
                     onError = { pageLoaded.complete(false) },
                 )

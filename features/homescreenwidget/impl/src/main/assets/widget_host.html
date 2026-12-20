@@ -52,9 +52,29 @@
             if (!data || typeof data !== 'object') return;
             // The widget's own requests, and its answers to the client's requests; nothing this page sent
             if ((data.response && data.api === 'toWidget') || (!data.response && data.api === 'fromWidget')) {
-                elementXWidget.postMessage(JSON.stringify(data));
+                if (!data.response && data.action === 'org.matrix.msc4039.upload_file' && data.data && data.data.file != null) {
+                    sendUpload(data);
+                } else {
+                    elementXWidget.postMessage(JSON.stringify(data));
+                }
             }
         });
+
+        // Only text crosses into the app, so a file to upload goes as base64
+        function sendUpload(request) {
+            const file = request.data.file;
+            const blob = file instanceof Blob ? file : new Blob([file]);
+            const reader = new FileReader();
+            reader.onload = function () {
+                const base64 = String(reader.result).split(',')[1] || '';
+                const data = Object.assign({}, request.data, { file: { elementXBase64: base64, type: blob.type } });
+                elementXWidget.postMessage(JSON.stringify(Object.assign({}, request, { data: data })));
+            };
+            reader.onerror = function () {
+                elementXWidget.postMessage(JSON.stringify(Object.assign({}, request, { data: { file: null } })));
+            };
+            reader.readAsDataURL(blob);
+        }
 
         frame.addEventListener('load', function () {
             const box = frame.getBoundingClientRect();

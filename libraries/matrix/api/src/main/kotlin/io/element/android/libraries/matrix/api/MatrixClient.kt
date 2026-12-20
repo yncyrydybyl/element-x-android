@@ -453,6 +453,12 @@ interface MatrixClient : ClientUrlContentFetcher {
     suspend fun getRoomStateEventsRaw(roomId: RoomId, eventType: String): Result<List<String>>
 
     /**
+     * Returns the TURN servers the homeserver offers the current user, as the raw JSON of `GET /voip/turnServer`
+     * (`username`, `password`, `uris` and `ttl`).
+     */
+    suspend fun getTurnServersRaw(): Result<String>
+
+    /**
      * Sets the global account data event of type [eventType] to the raw JSON [content].
      *
      * @param eventType the Matrix event type of the account data to write.

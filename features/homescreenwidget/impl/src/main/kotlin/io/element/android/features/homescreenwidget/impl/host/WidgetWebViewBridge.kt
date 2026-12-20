@@ -47,6 +47,7 @@ import timber.log.Timber
 class WidgetWebViewBridge(
     private val webView: WebView,
     private val driver: MatrixWidgetDriver,
+    private val hostActions: HostWidgetActions? = null,
     private val host: WidgetHostCallbacks = WidgetHostCallbacks.None,
     private val onPageLoaded: () -> Unit = {},
     private val onError: (String) -> Unit = {},
@@ -165,9 +166,11 @@ class WidgetWebViewBridge(
         }
         webView.addJavascriptInterface(JsListener(), LISTENER_NAME)
 
+        hostActions?.attach(scope) { message -> withContext(Dispatchers.Main) { if (pageLoaded) postToWidget(message) else pendingToWidget += message } }
         jobs += scope.launch { driver.run() }
         jobs += scope.launch {
-            driver.incomingMessages.collect { message ->
+            driver.incomingMessages.collect { driverMessage ->
+                val message = hostActions?.onToWidget(driverMessage) ?: driverMessage
                 withContext(Dispatchers.Main) {
                     Timber.tag(LOG_TAG).d("toWidget%s %s", if (pageLoaded) "" else " (held)", message.take(LOG_LIMIT))
                     if (pageLoaded) postToWidget(message) else pendingToWidget += message
@@ -188,6 +191,7 @@ class WidgetWebViewBridge(
     fun stop() {
         jobs.forEach { it.cancel() }
         jobs.clear()
+        hostActions?.detach()
         fromWidget.close()
         driver.close()
     }
@@ -204,6 +208,8 @@ class WidgetWebViewBridge(
         @JavascriptInterface
         fun postMessage(json: String?) {
             if (json == null) return
+            // Seen here, before the driver, so what the widget asks of the app is known before the user is asked
+            if (hostActions?.onFromWidget(json) == true) return
             if (fromWidget.trySend(json).isFailure) {
                 Timber.w("Dropped a widget message, the bridge is stopped")
             }

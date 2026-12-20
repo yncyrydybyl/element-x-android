@@ -79,6 +79,21 @@ untested in the table below.
 in a cloud session without a device: it builds, its unit tests pass (icon link parsing, shortcut ids, presenter
 sync and app icon), and detekt, ktlint, lint and Konsist pass. **Nothing of it has run on a device yet.**
 
+### Capabilities the app serves itself
+
+The Rust widget driver drops every capability it does not know, so a widget that requires one of them can never
+start. NeoBoard asks for TURN servers (`town.robin.msc3846.turn_servers`) and file uploads (`org.matrix.msc4039.upload_file`)
+among its required capabilities, and showed "Missing capabilities" on a phone for that reason. `HostWidgetActions`
+now handles both outside the driver:
+- it notes them in the widget's `capabilities` answer, before the driver sees it, so the dialog lists them
+  ("Connect to other participants directly…", "Upload files…");
+- once granted it adds them to `notify_capabilities`, which is what `@matrix-widget-toolkit` checks;
+- it answers `watch_turn_servers` / `unwatch_turn_servers` (pushing `update_turn_servers` from `GET /voip/turnServer`,
+  renewed before the TTL runs out), `get_media_config` and `upload_file` (the host page turns the file into base64,
+  the app uploads it with `MatrixClient.uploadMedia`).
+
+A widget answered before this has to be approved again, as the request now covers more. Not yet seen on a device.
+
 ### The widget runs in a frame
 
 A widget talks to its client through `window.parent` and many check for one before they start: loaded as
@@ -174,7 +189,7 @@ Collect logs with `adb logcat | grep -iE "widget|PixelCopy|Timber"`.
 | de.minagawa.people-list | ok | | ok | | | | |
 | de.minagawa.ultimate-lists | ok | | ok | | | | MatrixRTC |
 | net.nordeck.barcamp | ok | | ok | | | | stuck on its own "Loading…" before the frame; retest |
-| net.nordeck.neoboard | ok | | ok | | | | WebRTC / TURN |
+| net.nordeck.neoboard | ok | | ok | | | | "Missing capabilities" on a phone; TURN and upload now served by the app, retest |
 | net.nordeck.poll | ok | ok | ok | | | | NeoChoice; read_relations not exercised yet |
 | weeman.planning-poker | ok | ok | ok | | | | |
 
@@ -190,7 +205,7 @@ seconds, and a widget left waiting shows "Missing capabilities" or its own loadi
 4. Handle logout (home screen widget and shortcuts). Widget removal is handled for shortcuts (disabled with a
    message), not yet for the home screen widget, which only shows an error when tapped.
 5. Widget API actions the Rust driver may not answer: `read_relations`, `upload_file` / `download_file`,
-   `navigate`, `get_openid`, `send_to_device`, TURN. The app side of files, links, popups and camera or
+   `navigate`, `get_openid`, `send_to_device` (TURN servers and uploads are now served by the app). The app side of files, links, popups and camera or
    microphone permission is in place (`WidgetHostCallbacks`); what remains is the driver.
 6. Test "Widgets that feel like apps" (checks 7–10 above) on a device. Shortcut sync only runs when a room's widget
    list loads; consider also running it from the background snapshot worker. The widget icon could also be shown

@@ -25,17 +25,37 @@ internal object RoomStateReader {
     private val json = Json { ignoreUnknownKeys = true }
 
     /**
-     * @param sessionProvider gives the session to use. It is asked again after an expired token, because the
+     * Reads the state events of type [eventType] in [roomId].
+     *
+     * [sessionProvider] gives the session to use. It is asked again after an expired token, because the
      * SDK rotates tokens on its own: a snapshot taken before the call can already be rejected by the homeserver.
      */
     suspend fun read(sessionProvider: () -> Session, roomId: String, eventType: String): List<String> {
+        val encodedRoomId = URLEncoder.encode(roomId, Charsets.UTF_8.name())
+        val body = get(sessionProvider, "/_matrix/client/v3/rooms/$encodedRoomId/state")
+        return json.parseToJsonElement(body)
+            .let { it as? JsonArray }
+            .orEmpty()
+            .filterIsInstance<JsonObject>()
+            .filter { event -> event["type"]?.jsonPrimitive?.content == eventType }
+            // A state event with empty content is a deleted one
+            .filter { event -> (event["content"] as? JsonObject)?.isNotEmpty() == true }
+            .map { it.toString() }
+    }
+
+    /** Reads the TURN servers the homeserver offers this user, as its raw JSON. */
+    suspend fun readTurnServers(sessionProvider: () -> Session): String {
+        return get(sessionProvider, "/_matrix/client/v3/voip/turnServer")
+    }
+
+    private suspend fun get(sessionProvider: () -> Session, path: String): String {
         return try {
-            readOnce(sessionProvider(), roomId, eventType)
+            getOnce(sessionProvider(), path)
         } catch (expired: ExpiredTokenException) {
-            Timber.w("The token was rejected while reading the state of %s, trying again with a fresh one", roomId)
+            Timber.w("The token was rejected, trying again with a fresh one")
             // Give the SDK, which rotates the token on its own, a moment to publish the new one
             delay(TOKEN_REFRESH_DELAY_MS)
-            readOnce(sessionProvider(), roomId, eventType)
+            getOnce(sessionProvider(), path)
         }
     }
 
@@ -43,9 +63,8 @@ internal object RoomStateReader {
 
     private class ExpiredTokenException : Exception()
 
-    private fun readOnce(session: Session, roomId: String, eventType: String): List<String> {
-        val encodedRoomId = URLEncoder.encode(roomId, Charsets.UTF_8.name())
-        val url = URL("${session.homeserverUrl.trimEnd('/')}/_matrix/client/v3/rooms/$encodedRoomId/state")
+    private fun getOnce(session: Session, path: String): String {
+        val url = URL("${session.homeserverUrl.trimEnd('/')}$path")
         val connection = url.openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "GET"
@@ -58,17 +77,9 @@ internal object RoomStateReader {
                 throw ExpiredTokenException()
             }
             if (code !in 200..299) {
-                error("Failed to read the state of $roomId: HTTP $code")
+                error("Failed to read $path: HTTP $code")
             }
-            val body = connection.inputStream.bufferedReader().use { it.readText() }
-            return json.parseToJsonElement(body)
-                .let { it as? JsonArray }
-                .orEmpty()
-                .filterIsInstance<JsonObject>()
-                .filter { event -> event["type"]?.jsonPrimitive?.content == eventType }
-                // A state event with empty content is a deleted one
-                .filter { event -> (event["content"] as? JsonObject)?.isNotEmpty() == true }
-                .map { it.toString() }
+            return connection.inputStream.bufferedReader().use { it.readText() }
         } finally {
             connection.disconnect()
         }

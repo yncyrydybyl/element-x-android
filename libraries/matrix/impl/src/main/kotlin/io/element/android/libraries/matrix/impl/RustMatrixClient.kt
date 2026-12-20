@@ -855,6 +855,12 @@ class RustMatrixClient(
         }
     }
 
+    override suspend fun getTurnServersRaw(): Result<String> = withContext(sessionDispatcher) {
+        runCatchingExceptions {
+            RoomStateReader.readTurnServers(sessionProvider = { innerClient.session() })
+        }
+    }
+
     override suspend fun setAccountData(eventType: String, content: String): Result<Unit> = withContext(sessionDispatcher) {
         runCatchingExceptions {
             innerClient.setAccountData(eventType, content)

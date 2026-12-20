@@ -22,12 +22,23 @@ import timber.log.Timber
 class StoredCapabilitiesApprover(
     private val store: HomeScreenWidgetStore,
     private val widgetKey: String,
-) : MatrixWidgetCapabilitiesApprover {
+    override val hostCapabilities: HostCapabilities = HostCapabilities(),
+) : WidgetCapabilitiesApprover {
     override fun approve(requested: MatrixWidgetCapabilities): MatrixWidgetCapabilities {
-        if (requested.isEmpty()) return requested
-        val granted = store.grantedKinds(widgetKey, requested.fingerprint()) ?: return MatrixWidgetCapabilities.NONE
+        if (requested.isEmpty() && hostCapabilities.requested.isEmpty()) return requested
+        val granted = store.grantedKinds(widgetKey, fingerprintOf(requested)) ?: return MatrixWidgetCapabilities.NONE
+        hostCapabilities.grant(granted)
         return requested.restrictedTo(granted)
     }
+}
+
+/**
+ * Approves what a widget asks of the SDK, and of the app through [hostCapabilities].
+ */
+sealed interface WidgetCapabilitiesApprover : MatrixWidgetCapabilitiesApprover {
+    val hostCapabilities: HostCapabilities
+
+    fun fingerprintOf(requested: MatrixWidgetCapabilities) = requested.fingerprint() + hostCapabilities.fingerprintSuffix()
 }
 
 /**
@@ -37,7 +48,8 @@ class StoredCapabilitiesApprover(
 class InteractiveCapabilitiesApprover(
     private val store: HomeScreenWidgetStore,
     private val widgetKey: String,
-) : MatrixWidgetCapabilitiesApprover {
+    override val hostCapabilities: HostCapabilities = HostCapabilities(),
+) : WidgetCapabilitiesApprover {
     data class Request(
         val capabilities: MatrixWidgetCapabilities,
         val groups: List<WidgetCapabilityGroup>,
@@ -48,11 +60,15 @@ class InteractiveCapabilitiesApprover(
     val pendingRequest: StateFlow<Request?> = _pendingRequest
 
     override fun approve(requested: MatrixWidgetCapabilities): MatrixWidgetCapabilities {
-        if (requested.isEmpty()) return requested
-        store.grantedKinds(widgetKey, requested.fingerprint())?.let { remembered ->
+        val hostKinds = hostCapabilities.requestedKinds()
+        if (requested.isEmpty() && hostKinds.isEmpty()) return requested
+        val fingerprint = fingerprintOf(requested)
+        store.grantedKinds(widgetKey, fingerprint)?.let { remembered ->
+            hostCapabilities.grant(remembered)
             return requested.restrictedTo(remembered)
         }
-        val request = Request(requested, requested.group(), CompletableDeferred())
+        val groups = requested.group() + hostKinds.sortedBy { it.ordinal }.map { WidgetCapabilityGroup(it) }
+        val request = Request(requested, groups, CompletableDeferred())
         _pendingRequest.value = request
         Timber.d("Asking about %s for %s", request.groups.map { it.kind }, widgetKey)
         // Called on an SDK background thread, which can wait for the user
@@ -60,8 +76,9 @@ class InteractiveCapabilitiesApprover(
         _pendingRequest.value = null
         Timber.d("Granted %s to %s", granted, widgetKey)
         if (granted.isNotEmpty()) {
-            store.setGrantedKinds(widgetKey, requested.fingerprint(), granted)
+            store.setGrantedKinds(widgetKey, fingerprint, granted)
         }
+        hostCapabilities.grant(granted)
         return requested.restrictedTo(granted)
     }
 
