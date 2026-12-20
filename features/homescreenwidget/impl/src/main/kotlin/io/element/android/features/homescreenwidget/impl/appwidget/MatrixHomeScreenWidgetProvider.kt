@@ -11,6 +11,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import dev.zacsweers.metro.Inject
 import io.element.android.features.homescreenwidget.impl.data.HomeScreenWidgetConfig
 import io.element.android.features.homescreenwidget.impl.data.HomeScreenWidgetStore
@@ -52,6 +53,14 @@ class MatrixHomeScreenWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         renderer.render(appWidgetIds.toList())
         snapshotScheduler.refresh(appWidgetIds.filter { store.getConfig(it) != null })
+    }
+
+    override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) {
+        // The widget was resized: draw it again at once with what we have, and take a picture of the new shape
+        renderer.render(appWidgetId)
+        if (store.getConfig(appWidgetId) != null) {
+            snapshotScheduler.refresh(listOf(appWidgetId))
+        }
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
