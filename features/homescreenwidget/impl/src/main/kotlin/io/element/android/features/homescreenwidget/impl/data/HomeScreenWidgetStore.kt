@@ -72,7 +72,10 @@ class HomeScreenWidgetStore(
      */
     fun grantedKinds(widgetKey: String, capabilitiesFingerprint: String): Set<WidgetCapabilityKind>? {
         val stored = prefs.getString(approvalKey(widgetKey), null) ?: return null
-        val (fingerprint, kinds) = stored.split(RECORD_SEPARATOR, limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+        val parts = stored.split(RECORD_SEPARATOR, limit = 2)
+        // An answer given before a widget could be allowed part of what it asks for says nothing about the groups: ask again
+        if (parts.size != 2) return null
+        val (fingerprint, kinds) = parts[0] to parts[1]
         if (fingerprint != capabilitiesFingerprint) return null
         return kinds.split(',')
             .filter { it.isNotBlank() }

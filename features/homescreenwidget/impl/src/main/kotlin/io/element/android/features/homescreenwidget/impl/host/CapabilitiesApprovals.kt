@@ -14,6 +14,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
+import timber.log.Timber
 
 /**
  * Grants only what the user already allowed this widget: used where nobody can be asked, such as background refreshes.
@@ -53,9 +54,11 @@ class InteractiveCapabilitiesApprover(
         }
         val request = Request(requested, requested.group(), CompletableDeferred())
         _pendingRequest.value = request
+        Timber.d("Asking about %s for %s", request.groups.map { it.kind }, widgetKey)
         // Called on an SDK background thread, which can wait for the user
         val granted = runBlocking { request.decision.await() }
         _pendingRequest.value = null
+        Timber.d("Granted %s to %s", granted, widgetKey)
         if (granted.isNotEmpty()) {
             store.setGrantedKinds(widgetKey, requested.fingerprint(), granted)
         }

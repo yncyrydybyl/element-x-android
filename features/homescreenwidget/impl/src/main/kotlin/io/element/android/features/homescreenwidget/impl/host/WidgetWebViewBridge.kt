@@ -177,7 +177,8 @@ class WidgetWebViewBridge(
         jobs += scope.launch {
             for (message in fromWidget) {
                 Timber.tag(LOG_TAG).d("fromWidget %s", message.take(LOG_LIMIT))
-                driver.send(message)
+                runCatchingExceptions { driver.send(message) }
+                    .onFailure { Timber.tag(LOG_TAG).e(it, "The widget driver refused a message from the widget") }
             }
         }
         Timber.tag(LOG_TAG).d("loading %s", url)

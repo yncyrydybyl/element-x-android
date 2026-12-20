@@ -59,6 +59,23 @@ class CapabilitiesApprovalsTest : RobolectricTest() {
     }
 
     @Test
+    fun `an answer from before the groups is asked again, not read as a refusal`() {
+        // What an older version of the app wrote: the fingerprint of what was asked, and nothing about the groups
+        val fingerprint = capabilities.fingerprint()
+        RuntimeEnvironment.getApplication()
+            .getSharedPreferences("matrix_home_screen_widgets", android.content.Context.MODE_PRIVATE)
+            .edit()
+            .putString("approved_capabilities_key", fingerprint)
+            .commit()
+        assertThat(store.grantedKinds("key", fingerprint)).isNull()
+        val approver = InteractiveCapabilitiesApprover(store, "key")
+        val sdkThread = thread { approver.approve(capabilities) }
+        while (approver.pendingRequest.value == null) Thread.sleep(10)
+        approver.answerAll(true)
+        sdkThread.join()
+    }
+
+    @Test
     fun `only the ticked kinds are granted`() {
         val asked = MatrixWidgetCapabilities(
             read = listOf("m.room.message#m.text", "net.nordeck.poll"),
