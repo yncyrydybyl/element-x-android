@@ -7,11 +7,13 @@
 
 package io.element.android.libraries.matrix.impl
 
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.matrix.rustcomponents.sdk.Session
+import timber.log.Timber
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -22,7 +24,26 @@ import java.net.URLEncoder
 internal object RoomStateReader {
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun read(session: Session, roomId: String, eventType: String): List<String> {
+    /**
+     * @param sessionProvider gives the session to use. It is asked again after an expired token, because the
+     * SDK rotates tokens on its own: a snapshot taken before the call can already be rejected by the homeserver.
+     */
+    suspend fun read(sessionProvider: () -> Session, roomId: String, eventType: String): List<String> {
+        return try {
+            readOnce(sessionProvider(), roomId, eventType)
+        } catch (expired: ExpiredTokenException) {
+            Timber.w("The token was rejected while reading the state of %s, trying again with a fresh one", roomId)
+            // Give the SDK, which rotates the token on its own, a moment to publish the new one
+            delay(TOKEN_REFRESH_DELAY_MS)
+            readOnce(sessionProvider(), roomId, eventType)
+        }
+    }
+
+    private const val TOKEN_REFRESH_DELAY_MS = 500L
+
+    private class ExpiredTokenException : Exception()
+
+    private fun readOnce(session: Session, roomId: String, eventType: String): List<String> {
         val encodedRoomId = URLEncoder.encode(roomId, Charsets.UTF_8.name())
         val url = URL("${session.homeserverUrl.trimEnd('/')}/_matrix/client/v3/rooms/$encodedRoomId/state")
         val connection = url.openConnection() as HttpURLConnection
@@ -33,6 +54,9 @@ internal object RoomStateReader {
             connection.setRequestProperty("Authorization", "Bearer ${session.accessToken}")
             connection.setRequestProperty("Accept", "application/json")
             val code = connection.responseCode
+            if (code == HttpURLConnection.HTTP_UNAUTHORIZED) {
+                throw ExpiredTokenException()
+            }
             if (code !in 200..299) {
                 error("Failed to read the state of $roomId: HTTP $code")
             }
