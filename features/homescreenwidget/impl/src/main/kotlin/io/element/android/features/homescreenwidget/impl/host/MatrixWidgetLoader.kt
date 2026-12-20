@@ -10,6 +10,7 @@ package io.element.android.features.homescreenwidget.impl.host
 import dev.zacsweers.metro.Inject
 import io.element.android.features.homescreenwidget.impl.data.HomeScreenWidgetConfig
 import io.element.android.features.homescreenwidget.impl.data.RoomWidgetsRepository
+import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.matrix.api.MatrixClientProvider
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
@@ -21,7 +22,7 @@ import java.util.Locale
 /**
  * Everything needed to show a Matrix widget in a WebView.
  */
-class LoadedMatrixWidget(
+data class LoadedMatrixWidget(
     val url: String,
     val driver: MatrixWidgetDriver,
 )
@@ -38,7 +39,7 @@ class MatrixWidgetLoader(
         config: HomeScreenWidgetConfig,
         isDarkTheme: Boolean,
         capabilitiesApprover: MatrixWidgetCapabilitiesApprover,
-    ): Result<LoadedMatrixWidget> = runCatching {
+    ): Result<LoadedMatrixWidget> = runCatchingExceptions {
         val client = matrixClientProvider.getOrRestore(SessionId(config.sessionId)).getOrThrow()
         val roomId = RoomId(config.roomId)
         val room = client.getJoinedRoom(roomId) ?: error("Room ${config.roomId} not found")

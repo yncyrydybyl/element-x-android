@@ -36,7 +36,7 @@ class InteractiveCapabilitiesApprover(
     private val store: HomeScreenWidgetStore,
     private val widgetKey: String,
 ) : MatrixWidgetCapabilitiesApprover {
-    class Request(
+    data class Request(
         val capabilities: MatrixWidgetCapabilities,
         internal val decision: CompletableDeferred<Boolean>,
     )

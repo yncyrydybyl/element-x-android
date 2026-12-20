@@ -10,14 +10,12 @@ package io.element.android.features.homescreenwidget.impl.host
 import com.google.common.truth.Truth.assertThat
 import io.element.android.features.homescreenwidget.impl.data.HomeScreenWidgetStore
 import io.element.android.libraries.matrix.api.widget.MatrixWidgetCapabilities
+import io.element.android.tests.testutils.robolectric.RobolectricTest
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import kotlin.concurrent.thread
 
-@RunWith(RobolectricTestRunner::class)
-class CapabilitiesApprovalsTest {
+class CapabilitiesApprovalsTest : RobolectricTest() {
     private val store = HomeScreenWidgetStore(RuntimeEnvironment.getApplication())
     private val capabilities = MatrixWidgetCapabilities(
         read = listOf("m.room.message#m.text"),

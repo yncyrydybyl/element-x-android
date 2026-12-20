@@ -12,6 +12,7 @@ import androidx.core.content.edit
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.di.annotations.ApplicationContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -45,7 +46,7 @@ class HomeScreenWidgetStore(
 
     fun getConfig(appWidgetId: Int): HomeScreenWidgetConfig? {
         val raw = prefs.getString(configKey(appWidgetId), null) ?: return null
-        return runCatching { json.decodeFromString<HomeScreenWidgetConfig>(raw) }.getOrNull()
+        return runCatchingExceptions { json.decodeFromString<HomeScreenWidgetConfig>(raw) }.getOrNull()
     }
 
     fun setConfig(appWidgetId: Int, config: HomeScreenWidgetConfig) {

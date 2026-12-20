@@ -19,6 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.element.android.compound.theme.ElementTheme
@@ -142,44 +144,10 @@ private fun CapabilitiesDialog(
     )
 }
 
-@PreviewsDayNight
-@Composable
-internal fun MatrixWidgetViewLoadingPreview() = ElementPreview {
-    MatrixWidgetView(
-        title = "Team dashboard",
-        subtitle = "Engineering",
-        widgetState = AsyncData.Loading(),
-        pendingCapabilities = null,
-        onCapabilitiesAnswer = {},
-        onCreateWebView = { _, _ -> },
-        onReload = {},
-        onBack = {},
-    )
-}
-
-@PreviewsDayNight
-@Composable
-internal fun MatrixWidgetViewErrorPreview() = ElementPreview {
-    MatrixWidgetView(
-        title = "Team dashboard",
-        subtitle = "Engineering",
-        widgetState = AsyncData.Failure(Exception("boom")),
-        pendingCapabilities = null,
-        onCapabilitiesAnswer = {},
-        onCreateWebView = { _, _ -> },
-        onReload = {},
-        onBack = {},
-    )
-}
-
-@PreviewsDayNight
-@Composable
-internal fun MatrixWidgetViewCapabilitiesPreview() = ElementPreview {
-    MatrixWidgetView(
-        title = "Team dashboard",
-        subtitle = "Engineering",
-        widgetState = AsyncData.Loading(),
-        pendingCapabilities = MatrixWidgetCapabilities(
+internal class MatrixWidgetCapabilitiesPreviewParam : PreviewParameterProvider<MatrixWidgetCapabilities?> {
+    override val values = sequenceOf(
+        null,
+        MatrixWidgetCapabilities(
             read = listOf("m.room.message#m.text", "m.room.member"),
             send = listOf("m.room.message#m.text"),
             requiresClient = true,
@@ -187,6 +155,18 @@ internal fun MatrixWidgetViewCapabilitiesPreview() = ElementPreview {
             updateDelayedEvent = false,
             downloadFiles = true,
         ),
+    )
+}
+
+@PreviewsDayNight
+@Composable
+internal fun MatrixWidgetViewPreview(@PreviewParameter(MatrixWidgetCapabilitiesPreviewParam::class) capabilities: MatrixWidgetCapabilities?) = ElementPreview {
+    MatrixWidgetView(
+        title = "Team dashboard",
+        subtitle = "Engineering",
+        // Without a pending request, show the error state; the loading state stays visible behind the dialog
+        widgetState = if (capabilities == null) AsyncData.Failure(Exception("Not found")) else AsyncData.Loading(),
+        pendingCapabilities = capabilities,
         onCapabilitiesAnswer = {},
         onCreateWebView = { _, _ -> },
         onReload = {},

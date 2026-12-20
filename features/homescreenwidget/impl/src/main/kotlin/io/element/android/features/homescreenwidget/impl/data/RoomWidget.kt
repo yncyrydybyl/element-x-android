@@ -8,6 +8,7 @@
 package io.element.android.features.homescreenwidget.impl.data
 
 import android.net.Uri
+import io.element.android.libraries.core.extensions.runCatchingExceptions
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -68,7 +69,7 @@ data class RoomWidget(
          * Parses a raw state event, returning null if it does not describe a usable widget.
          */
         fun fromStateEvent(rawEvent: String): RoomWidget? {
-            val event = runCatching { json.parseToJsonElement(rawEvent) as? JsonObject }.getOrNull() ?: return null
+            val event = runCatchingExceptions { json.parseToJsonElement(rawEvent) as? JsonObject }.getOrNull() ?: return null
             val content = event["content"] as? JsonObject ?: return null
             val stateKey = event.string("state_key")
             val id = content.string("id") ?: stateKey ?: return null

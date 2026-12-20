@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -37,6 +38,7 @@ data class ConfigureAccount(val sessionId: String, val userId: String)
 data class ConfigureRoom(val roomId: String, val name: String)
 
 /** The steps of setting up a home screen widget: account, then room, then widget. */
+@Immutable
 sealed interface ConfigureStep {
     data object Loading : ConfigureStep
     data class Message(@StringRes val text: Int) : ConfigureStep
@@ -117,7 +119,7 @@ private fun CenteredText(text: String) {
     )
 }
 
-internal class ConfigureStepProvider : PreviewParameterProvider<ConfigureStep> {
+internal class ConfigureStepPreviewParam : PreviewParameterProvider<ConfigureStep> {
     private val account = ConfigureAccount(sessionId = "@alice:matrix.org", userId = "@alice:matrix.org")
     private val room = ConfigureRoom(roomId = "!room:matrix.org", name = "Engineering")
     override val values = sequenceOf(
@@ -146,7 +148,7 @@ internal class ConfigureStepProvider : PreviewParameterProvider<ConfigureStep> {
 
 @PreviewsDayNight
 @Composable
-internal fun HomeScreenWidgetConfigureViewPreview(@PreviewParameter(ConfigureStepProvider::class) step: ConfigureStep) = ElementPreview {
+internal fun HomeScreenWidgetConfigureViewPreview(@PreviewParameter(ConfigureStepPreviewParam::class) step: ConfigureStep) = ElementPreview {
     HomeScreenWidgetConfigureView(
         step = step,
         onAccountClick = {},

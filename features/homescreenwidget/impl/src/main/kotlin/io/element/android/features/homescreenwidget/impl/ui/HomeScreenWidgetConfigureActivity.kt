@@ -11,6 +11,7 @@ import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
+import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.collectAsState
@@ -36,6 +37,7 @@ import io.element.android.features.lockscreen.api.LockScreenLockState
 import io.element.android.features.lockscreen.api.LockScreenService
 import io.element.android.features.lockscreen.api.handleSecureFlag
 import io.element.android.libraries.architecture.bindings
+import io.element.android.libraries.core.extensions.mapCatchingExceptions
 import io.element.android.libraries.core.meta.BuildMeta
 import io.element.android.libraries.designsystem.theme.ElementThemeApp
 import io.element.android.libraries.featureflag.api.FeatureFlagService
@@ -82,6 +84,7 @@ class HomeScreenWidgetConfigureActivity : AppCompatActivity() {
             finish()
             return
         }
+        onBackPressedDispatcher.addCallback(this) { goBack() }
         setupLockManagement()
         loadAccounts()
 
@@ -103,11 +106,6 @@ class HomeScreenWidgetConfigureActivity : AppCompatActivity() {
                 )
             }
         }
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        goBack()
     }
 
     private fun goBack() {
@@ -169,7 +167,7 @@ class HomeScreenWidgetConfigureActivity : AppCompatActivity() {
         navigateTo(ConfigureStep.ChooseWidget(account, room, widgets = null))
         lifecycleScope.launch {
             val widgets = matrixClientProvider.getOrRestore(SessionId(account.sessionId))
-                .mapCatching { client -> roomWidgetsRepository.getWidgets(client, RoomId(room.roomId)).getOrThrow() }
+                .mapCatchingExceptions { client -> roomWidgetsRepository.getWidgets(client, RoomId(room.roomId)).getOrThrow() }
                 .onFailure { Timber.e(it, "Failed to list the widgets of ${room.roomId}") }
                 .getOrDefault(emptyList())
             val current = step.value

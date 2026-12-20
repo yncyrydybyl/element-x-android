@@ -51,7 +51,7 @@ class WidgetSnapshotWorker(
             Timber.d("Skipping home screen widget refresh, a PIN code is set")
             return Result.success()
         }
-        val isDarkTheme = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val isDarkTheme = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         val loaded = loader.load(
             config = config,
             isDarkTheme = isDarkTheme,

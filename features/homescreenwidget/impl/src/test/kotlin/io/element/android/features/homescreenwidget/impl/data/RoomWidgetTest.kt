@@ -8,12 +8,10 @@
 package io.element.android.features.homescreenwidget.impl.data
 
 import com.google.common.truth.Truth.assertThat
+import io.element.android.tests.testutils.robolectric.RobolectricTest
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 
-@RunWith(RobolectricTestRunner::class)
-class RoomWidgetTest {
+class RoomWidgetTest : RobolectricTest() {
     @Test
     fun `a legacy widget state event is parsed`() {
         val widget = RoomWidget.fromStateEvent(

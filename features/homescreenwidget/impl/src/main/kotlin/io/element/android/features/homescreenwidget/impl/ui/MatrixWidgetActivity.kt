@@ -136,7 +136,7 @@ class MatrixWidgetActivity : AppCompatActivity() {
     private fun loadWidget() {
         widgetState.value = AsyncData.Loading()
         lifecycleScope.launch {
-            val isDarkTheme = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+            val isDarkTheme = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
             widgetState.value = loader.load(config, isDarkTheme, approver).fold(
                 onSuccess = { AsyncData.Success(it) },
                 onFailure = {
@@ -155,7 +155,7 @@ class MatrixWidgetActivity : AppCompatActivity() {
             driver = widget.driver,
             onPageLoaded = { isPageLoaded = true },
             onError = { Timber.w("Widget page failed to load: $it") },
-        ).also { it.start(lifecycleScope, widget.url) }
+        ).apply { start(lifecycleScope, widget.url) }
     }
 
     private fun reload() {

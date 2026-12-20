@@ -8,6 +8,7 @@
 package io.element.android.features.homescreenwidget.impl.data
 
 import dev.zacsweers.metro.Inject
+import io.element.android.libraries.core.extensions.mapCatchingExceptions
 import io.element.android.libraries.matrix.api.MatrixClient
 import io.element.android.libraries.matrix.api.core.RoomId
 
@@ -32,7 +33,7 @@ class RoomWidgetsRepository {
     }
 
     suspend fun getWidget(client: MatrixClient, roomId: RoomId, widgetId: String): Result<RoomWidget> {
-        return getWidgets(client, roomId).mapCatching { widgets ->
+        return getWidgets(client, roomId).mapCatchingExceptions { widgets ->
             widgets.firstOrNull { it.id == widgetId } ?: error("Widget $widgetId is no longer in $roomId")
         }
     }

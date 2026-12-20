@@ -33,7 +33,7 @@
         <activity
             android:name=".ui.MatrixWidgetActivity"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden|keyboard|navigation|uiMode"
-            android:exported="false">
+            android:exported="false" />
     </application>
 
 </manifest>
