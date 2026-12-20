@@ -27,9 +27,13 @@ import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.homescreenwidget.impl.R
 import io.element.android.features.homescreenwidget.impl.host.LoadedMatrixWidget
+import io.element.android.features.homescreenwidget.impl.host.WidgetCapabilityGroup
+import io.element.android.features.homescreenwidget.impl.host.WidgetCapabilityKind
+import io.element.android.features.homescreenwidget.impl.host.group
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.designsystem.components.button.BackButton
-import io.element.android.libraries.designsystem.components.dialogs.ConfirmationDialog
+import io.element.android.libraries.designsystem.components.dialogs.ListOption
+import io.element.android.libraries.designsystem.components.dialogs.MultipleSelectionDialog
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.CircularProgressIndicator
@@ -39,14 +43,15 @@ import io.element.android.libraries.designsystem.theme.components.Scaffold
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.designsystem.theme.components.TopAppBar
 import io.element.android.libraries.matrix.api.widget.MatrixWidgetCapabilities
+import kotlinx.collections.immutable.toImmutableList
 
 @Composable
 fun MatrixWidgetView(
     title: String,
     subtitle: String,
     widgetState: AsyncData<LoadedMatrixWidget>,
-    pendingCapabilities: MatrixWidgetCapabilities?,
-    onCapabilitiesAnswer: (Boolean) -> Unit,
+    pendingCapabilities: List<WidgetCapabilityGroup>?,
+    onCapabilitiesAnswer: (Set<WidgetCapabilityKind>) -> Unit,
     onCreateWebView: (WebView, LoadedMatrixWidget) -> Unit,
     onReload: () -> Unit,
     onBack: () -> Unit,
@@ -107,7 +112,7 @@ fun MatrixWidgetView(
     if (pendingCapabilities != null) {
         CapabilitiesDialog(
             widgetName = title,
-            capabilities = pendingCapabilities,
+            groups = pendingCapabilities,
             onAnswer = onCapabilitiesAnswer,
         )
     }
@@ -116,40 +121,60 @@ fun MatrixWidgetView(
 @Composable
 private fun CapabilitiesDialog(
     widgetName: String,
-    capabilities: MatrixWidgetCapabilities,
-    onAnswer: (Boolean) -> Unit,
+    groups: List<WidgetCapabilityGroup>,
+    onAnswer: (Set<WidgetCapabilityKind>) -> Unit,
 ) {
-    val lines = buildList {
-        add(stringResource(R.string.screen_home_screen_widget_capabilities_intro, widgetName))
-        if (capabilities.read.isNotEmpty()) {
-            add("• " + stringResource(R.string.screen_home_screen_widget_capabilities_read, capabilities.read.joinToString()))
-        }
-        if (capabilities.send.isNotEmpty()) {
-            add("• " + stringResource(R.string.screen_home_screen_widget_capabilities_send, capabilities.send.joinToString()))
-        }
-        if (capabilities.sendDelayedEvent || capabilities.updateDelayedEvent) {
-            add("• " + stringResource(R.string.screen_home_screen_widget_capabilities_delayed))
-        }
-        if (capabilities.downloadFiles) {
-            add("• " + stringResource(R.string.screen_home_screen_widget_capabilities_download))
-        }
+    val options = groups.map { group ->
+        ListOption(
+            title = group.title(),
+            subtitle = group.access(),
+        )
     }
-    ConfirmationDialog(
+    MultipleSelectionDialog(
         title = stringResource(R.string.screen_home_screen_widget_capabilities_title),
-        content = lines.joinToString(separator = "\n"),
-        submitText = stringResource(R.string.screen_home_screen_widget_capabilities_allow),
-        cancelText = stringResource(R.string.screen_home_screen_widget_capabilities_deny),
-        onSubmitClick = { onAnswer(true) },
-        onDismiss = { onAnswer(false) },
+        subtitle = stringResource(R.string.screen_home_screen_widget_capabilities_intro, widgetName),
+        options = options.toImmutableList(),
+        // Everything is ticked to begin with: the widget asked for all of it, the user takes away what they object to
+        initialSelection = groups.indices.toList().toImmutableList(),
+        confirmButtonTitle = stringResource(R.string.screen_home_screen_widget_capabilities_allow),
+        dismissButtonTitle = stringResource(R.string.screen_home_screen_widget_capabilities_deny),
+        onConfirmClick = { selected -> onAnswer(selected.map { groups[it].kind }.toSet()) },
+        onDismissRequest = { onAnswer(emptySet()) },
     )
+}
+
+@Composable
+private fun WidgetCapabilityGroup.title(): String = when (kind) {
+    WidgetCapabilityKind.Messages -> stringResource(R.string.screen_home_screen_widget_capability_messages)
+    WidgetCapabilityKind.Members -> stringResource(R.string.screen_home_screen_widget_capability_members)
+    WidgetCapabilityKind.RoomDetails -> stringResource(R.string.screen_home_screen_widget_capability_room_details)
+    WidgetCapabilityKind.Widgets -> stringResource(R.string.screen_home_screen_widget_capability_widgets)
+    WidgetCapabilityKind.Calls -> stringResource(R.string.screen_home_screen_widget_capability_calls)
+    WidgetCapabilityKind.ToDevice -> stringResource(R.string.screen_home_screen_widget_capability_to_device)
+    WidgetCapabilityKind.OwnData -> stringResource(R.string.screen_home_screen_widget_capability_own_data)
+    WidgetCapabilityKind.Download -> stringResource(R.string.screen_home_screen_widget_capability_download)
+    WidgetCapabilityKind.DelayedEvents -> stringResource(R.string.screen_home_screen_widget_capability_delayed)
+    WidgetCapabilityKind.ClientInfo -> stringResource(R.string.screen_home_screen_widget_capability_client)
+}
+
+/** What the widget would be able to do with this group, and with which event types where that matters. */
+@Composable
+private fun WidgetCapabilityGroup.access(): String? {
+    val access = when {
+        read.isNotEmpty() && send.isNotEmpty() -> stringResource(R.string.screen_home_screen_widget_capability_read_and_send)
+        read.isNotEmpty() -> stringResource(R.string.screen_home_screen_widget_capability_read_only)
+        send.isNotEmpty() -> stringResource(R.string.screen_home_screen_widget_capability_send_only)
+        else -> return null
+    }
+    return if (kind == WidgetCapabilityKind.OwnData) "$access · ${eventTypes.joinToString()}" else access
 }
 
 internal class MatrixWidgetCapabilitiesPreviewParam : PreviewParameterProvider<MatrixWidgetCapabilities?> {
     override val values = sequenceOf(
         null,
         MatrixWidgetCapabilities(
-            read = listOf("m.room.message#m.text", "m.room.member"),
-            send = listOf("m.room.message#m.text"),
+            read = listOf("m.room.message#m.text", "m.room.member", "net.nordeck.poll"),
+            send = listOf("m.room.message#m.text", "net.nordeck.poll"),
             requiresClient = true,
             sendDelayedEvent = false,
             updateDelayedEvent = false,
@@ -166,7 +191,7 @@ internal fun MatrixWidgetViewPreview(@PreviewParameter(MatrixWidgetCapabilitiesP
         subtitle = "Engineering",
         // Without a pending request, show the error state; the loading state stays visible behind the dialog
         widgetState = if (capabilities == null) AsyncData.Failure(Exception("Not found")) else AsyncData.Loading(),
-        pendingCapabilities = capabilities,
+        pendingCapabilities = capabilities?.group(),
         onCapabilitiesAnswer = {},
         onCreateWebView = { _, _ -> },
         onReload = {},

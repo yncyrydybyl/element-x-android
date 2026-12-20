@@ -15,7 +15,7 @@ import org.matrix.rustcomponents.sdk.WidgetEventFilter
 import timber.log.Timber
 
 /**
- * Grants a widget all the capabilities it asks for if the [approver] agrees, none otherwise.
+ * Grants a widget the capabilities the [approver] agrees to, and nothing else.
  */
 internal class ApproverWidgetCapabilitiesProvider(
     private val approver: MatrixWidgetCapabilitiesApprover,
@@ -25,9 +25,18 @@ internal class ApproverWidgetCapabilitiesProvider(
             approver.approve(capabilities.toMatrixWidgetCapabilities())
         } catch (e: Exception) {
             Timber.e(e, "Failed to ask for widget capabilities, granting none")
-            false
+            MatrixWidgetCapabilities.NONE
         }
-        return if (approved) capabilities else NO_CAPABILITIES
+        if (approved.isEmpty()) return NO_CAPABILITIES
+        return WidgetCapabilities(
+            read = capabilities.read.filter { it.describe() in approved.read },
+            send = capabilities.send.filter { it.describe() in approved.send },
+            requiresClient = capabilities.requiresClient && approved.requiresClient,
+            updateDelayedEvent = capabilities.updateDelayedEvent && approved.updateDelayedEvent,
+            sendDelayedEvent = capabilities.sendDelayedEvent && approved.sendDelayedEvent,
+            downloadFiles = capabilities.downloadFiles && approved.downloadFiles,
+            rtcTransports = capabilities.rtcTransports,
+        )
     }
 
     private companion object {

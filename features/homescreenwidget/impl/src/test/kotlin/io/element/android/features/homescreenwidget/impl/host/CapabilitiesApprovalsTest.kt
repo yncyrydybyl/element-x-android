@@ -29,43 +29,75 @@ class CapabilitiesApprovalsTest : RobolectricTest() {
     @Test
     fun `nothing is granted in the background until the user approved it`() {
         val approver = StoredCapabilitiesApprover(store, "key")
-        assertThat(approver.approve(capabilities)).isFalse()
-        store.setApproved("key", capabilities.fingerprint())
-        assertThat(approver.approve(capabilities)).isTrue()
-        assertThat(approver.approve(capabilities.copy(send = listOf("m.room.message#m.text")))).isFalse()
+        assertThat(approver.approve(capabilities).isEmpty()).isTrue()
+        store.setGrantedKinds("key", capabilities.fingerprint(), setOf(WidgetCapabilityKind.Messages))
+        assertThat(approver.approve(capabilities)).isEqualTo(capabilities)
+        // Another request, which the user never saw, is not covered by that answer
+        assertThat(approver.approve(capabilities.copy(send = listOf("m.room.message#m.text"))).isEmpty()).isTrue()
     }
 
     @Test
     fun `asking for no capability needs no approval`() {
         val empty = capabilities.copy(read = emptyList())
-        assertThat(StoredCapabilitiesApprover(store, "key").approve(empty)).isTrue()
-        assertThat(InteractiveCapabilitiesApprover(store, "key").approve(empty)).isTrue()
+        assertThat(StoredCapabilitiesApprover(store, "key").approve(empty)).isEqualTo(empty)
+        assertThat(InteractiveCapabilitiesApprover(store, "key").approve(empty)).isEqualTo(empty)
     }
 
     @Test
-    fun `the user's approval is remembered`() {
+    fun `the user's answer is remembered`() {
         val approver = InteractiveCapabilitiesApprover(store, "key")
-        var result: Boolean? = null
+        var result: MatrixWidgetCapabilities? = null
         val sdkThread = thread { result = approver.approve(capabilities) }
         while (approver.pendingRequest.value == null) Thread.sleep(10)
         assertThat(approver.pendingRequest.value?.capabilities).isEqualTo(capabilities)
-        approver.answer(true)
+        approver.answerAll(true)
         sdkThread.join()
-        assertThat(result).isTrue()
+        assertThat(result).isEqualTo(capabilities)
         assertThat(approver.pendingRequest.value).isNull()
-        // Asked again with the same capabilities, the user is not bothered
-        assertThat(approver.approve(capabilities)).isTrue()
+        // Asked again for the same thing, the user is not bothered
+        assertThat(approver.approve(capabilities)).isEqualTo(capabilities)
+    }
+
+    @Test
+    fun `only the ticked kinds are granted`() {
+        val asked = MatrixWidgetCapabilities(
+            read = listOf("m.room.message#m.text", "net.nordeck.poll"),
+            send = listOf("net.nordeck.poll"),
+            requiresClient = true,
+            sendDelayedEvent = false,
+            updateDelayedEvent = false,
+            downloadFiles = true,
+        )
+        val approver = InteractiveCapabilitiesApprover(store, "key")
+        var result: MatrixWidgetCapabilities? = null
+        val sdkThread = thread { result = approver.approve(asked) }
+        while (approver.pendingRequest.value == null) Thread.sleep(10)
+        assertThat(approver.pendingRequest.value?.groups?.map { it.kind })
+            .containsExactly(
+                WidgetCapabilityKind.Messages,
+                WidgetCapabilityKind.OwnData,
+                WidgetCapabilityKind.Download,
+                WidgetCapabilityKind.ClientInfo,
+            )
+            .inOrder()
+        approver.answer(setOf(WidgetCapabilityKind.OwnData))
+        sdkThread.join()
+        assertThat(result).isEqualTo(
+            asked.copy(read = listOf("net.nordeck.poll"), requiresClient = false, downloadFiles = false)
+        )
+        // And the same answer is given again without asking
+        assertThat(StoredCapabilitiesApprover(store, "key").approve(asked)).isEqualTo(result)
     }
 
     @Test
     fun `a denial is not remembered`() {
         val approver = InteractiveCapabilitiesApprover(store, "key")
-        var result: Boolean? = null
+        var result: MatrixWidgetCapabilities? = null
         val sdkThread = thread { result = approver.approve(capabilities) }
         while (approver.pendingRequest.value == null) Thread.sleep(10)
-        approver.answer(false)
+        approver.answerAll(false)
         sdkThread.join()
-        assertThat(result).isFalse()
-        assertThat(store.isApproved("key", capabilities.fingerprint())).isFalse()
+        assertThat(result?.isEmpty()).isTrue()
+        assertThat(store.grantedKinds("key", capabilities.fingerprint())).isNull()
     }
 }

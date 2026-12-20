@@ -15,22 +15,23 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
 
-private fun MatrixWidgetCapabilities.isEmpty() = read.isEmpty() && send.isEmpty() && !sendDelayedEvent && !updateDelayedEvent && !downloadFiles
-
 /**
- * Grants only the capabilities the user already approved for this widget: used where nobody can be asked, such as background refreshes.
+ * Grants only what the user already allowed this widget: used where nobody can be asked, such as background refreshes.
  */
 class StoredCapabilitiesApprover(
     private val store: HomeScreenWidgetStore,
     private val widgetKey: String,
 ) : MatrixWidgetCapabilitiesApprover {
-    override fun approve(requested: MatrixWidgetCapabilities): Boolean {
-        return requested.isEmpty() || store.isApproved(widgetKey, requested.fingerprint())
+    override fun approve(requested: MatrixWidgetCapabilities): MatrixWidgetCapabilities {
+        if (requested.isEmpty()) return requested
+        val granted = store.grantedKinds(widgetKey, requested.fingerprint()) ?: return MatrixWidgetCapabilities.NONE
+        return requested.restrictedTo(granted)
     }
 }
 
 /**
- * Asks the user, through [pendingRequest], to approve the capabilities a widget asks for, unless they already approved the same ones.
+ * Asks the user, through [pendingRequest], which of the capabilities a widget asks for it may have,
+ * unless they already answered the same request for the same widget.
  */
 class InteractiveCapabilitiesApprover(
     private val store: HomeScreenWidgetStore,
@@ -38,28 +39,37 @@ class InteractiveCapabilitiesApprover(
 ) : MatrixWidgetCapabilitiesApprover {
     data class Request(
         val capabilities: MatrixWidgetCapabilities,
-        internal val decision: CompletableDeferred<Boolean>,
+        val groups: List<WidgetCapabilityGroup>,
+        internal val decision: CompletableDeferred<Set<WidgetCapabilityKind>>,
     )
 
     private val _pendingRequest = MutableStateFlow<Request?>(null)
     val pendingRequest: StateFlow<Request?> = _pendingRequest
 
-    override fun approve(requested: MatrixWidgetCapabilities): Boolean {
-        if (requested.isEmpty() || store.isApproved(widgetKey, requested.fingerprint())) {
-            return true
+    override fun approve(requested: MatrixWidgetCapabilities): MatrixWidgetCapabilities {
+        if (requested.isEmpty()) return requested
+        store.grantedKinds(widgetKey, requested.fingerprint())?.let { remembered ->
+            return requested.restrictedTo(remembered)
         }
-        val request = Request(requested, CompletableDeferred())
+        val request = Request(requested, requested.group(), CompletableDeferred())
         _pendingRequest.value = request
         // Called on an SDK background thread, which can wait for the user
-        val approved = runBlocking { request.decision.await() }
+        val granted = runBlocking { request.decision.await() }
         _pendingRequest.value = null
-        if (approved) {
-            store.setApproved(widgetKey, requested.fingerprint())
+        if (granted.isNotEmpty()) {
+            store.setGrantedKinds(widgetKey, requested.fingerprint(), granted)
         }
-        return approved
+        return requested.restrictedTo(granted)
     }
 
-    fun answer(approved: Boolean) {
-        _pendingRequest.value?.decision?.complete(approved)
+    /** Answers the pending request with the kinds the user ticked; an empty set denies everything. */
+    fun answer(granted: Set<WidgetCapabilityKind>) {
+        _pendingRequest.value?.decision?.complete(granted)
+    }
+
+    /** Answers the pending request with everything it asked for, or nothing. */
+    fun answerAll(approved: Boolean) {
+        val request = _pendingRequest.value ?: return
+        answer(if (approved) request.groups.map { it.kind }.toSet() else emptySet())
     }
 }

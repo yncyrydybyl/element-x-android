@@ -12,6 +12,7 @@ import androidx.core.content.edit
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import io.element.android.features.homescreenwidget.impl.host.WidgetCapabilityKind
 import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.di.annotations.ApplicationContext
 import kotlinx.serialization.Serializable
@@ -65,12 +66,23 @@ class HomeScreenWidgetStore(
             .filter { getConfig(it)?.widgetKey == widgetKey }
     }
 
-    fun isApproved(widgetKey: String, capabilitiesFingerprint: String): Boolean {
-        return prefs.getString(approvalKey(widgetKey), null) == capabilitiesFingerprint
+    /**
+     * What the user allowed this widget the last time it asked for exactly [capabilitiesFingerprint],
+     * or null if they were never asked for it. An empty set means they were asked and allowed nothing.
+     */
+    fun grantedKinds(widgetKey: String, capabilitiesFingerprint: String): Set<WidgetCapabilityKind>? {
+        val stored = prefs.getString(approvalKey(widgetKey), null) ?: return null
+        val (fingerprint, kinds) = stored.split(RECORD_SEPARATOR, limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+        if (fingerprint != capabilitiesFingerprint) return null
+        return kinds.split(',')
+            .filter { it.isNotBlank() }
+            .mapNotNull { name -> runCatchingExceptions { WidgetCapabilityKind.valueOf(name) }.getOrNull() }
+            .toSet()
     }
 
-    fun setApproved(widgetKey: String, capabilitiesFingerprint: String) {
-        prefs.edit { putString(approvalKey(widgetKey), capabilitiesFingerprint) }
+    fun setGrantedKinds(widgetKey: String, capabilitiesFingerprint: String, kinds: Set<WidgetCapabilityKind>) {
+        val value = capabilitiesFingerprint + RECORD_SEPARATOR + kinds.joinToString(",") { it.name }
+        prefs.edit { putString(approvalKey(widgetKey), value) }
     }
 
     private fun configKey(appWidgetId: Int) = "$CONFIG_PREFIX$appWidgetId"
@@ -78,5 +90,6 @@ class HomeScreenWidgetStore(
 
     private companion object {
         const val CONFIG_PREFIX = "config_"
+        const val RECORD_SEPARATOR = "\u001e"
     }
 }

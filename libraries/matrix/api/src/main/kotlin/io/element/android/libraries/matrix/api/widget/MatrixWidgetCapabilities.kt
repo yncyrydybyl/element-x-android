@@ -25,6 +25,9 @@ data class MatrixWidgetCapabilities(
     val updateDelayedEvent: Boolean,
     val downloadFiles: Boolean,
 ) {
+    /** Whether nothing at all is asked for, or granted. */
+    fun isEmpty() = read.isEmpty() && send.isEmpty() && !requiresClient && !sendDelayedEvent && !updateDelayedEvent && !downloadFiles
+
     /** A stable fingerprint of these capabilities, to remember the user's decision about them. */
     fun fingerprint(): String = buildList {
         addAll(read.sorted().map { "r:$it" })
@@ -34,17 +37,28 @@ data class MatrixWidgetCapabilities(
         if (updateDelayedEvent) add("delayed:update")
         if (downloadFiles) add("download")
     }.joinToString(separator = "|")
+
+    companion object {
+        val NONE = MatrixWidgetCapabilities(
+            read = emptyList(),
+            send = emptyList(),
+            requiresClient = false,
+            sendDelayedEvent = false,
+            updateDelayedEvent = false,
+            downloadFiles = false,
+        )
+    }
 }
 
 /**
- * Decides whether a widget may have the capabilities it asks for.
+ * Decides which of the capabilities a widget asks for it may have.
  *
  * [approve] is called from a background thread and may block while the user decides.
  */
 fun interface MatrixWidgetCapabilitiesApprover {
     /**
      * @param requested the capabilities the widget asks for.
-     * @return true to grant all of them, false to grant none.
+     * @return the ones it may have: all of them, some of them, or [MatrixWidgetCapabilities.NONE].
      */
-    fun approve(requested: MatrixWidgetCapabilities): Boolean
+    fun approve(requested: MatrixWidgetCapabilities): MatrixWidgetCapabilities
 }
