@@ -61,6 +61,17 @@ const TOOLKIT_FRAGMENT =
   '&matrix_client_language=$org.matrix.msc2873.client_language' +
   '&matrix_base_url=$org.matrix.msc4039.matrix_base_url';
 
+/**
+ * Widgets built on @matrix-widget-toolkit refuse to start without those URL parameters and offer a
+ * "repair registration" step instead. The catalog has no field for the framework, so go by the vendor
+ * prefix and by what the listing says about itself.
+ */
+function usesWidgetToolkit(id, meta) {
+  if (id.startsWith('net.nordeck.')) return true;
+  const text = `${meta.description ?? ''} ${meta.summary ?? ''}`;
+  return /matrix-widget-toolkit/i.test(text);
+}
+
 function widgetFor(id, meta) {
   const hosting = meta.hosting ?? {};
   const widget = meta.widget ?? {};
@@ -74,7 +85,7 @@ function widgetFor(id, meta) {
   } else {
     return { id, skip: 'no hosted build and no external_url' };
   }
-  if (id.startsWith('net.nordeck.') && !url.includes('#')) url += TOOLKIT_FRAGMENT;
+  if (usesWidgetToolkit(id, meta) && !url.includes('#')) url += TOOLKIT_FRAGMENT;
   return { id, name: meta.name ?? id, url, backend: widget.backend ?? 'unknown' };
 }
 
@@ -101,6 +112,34 @@ if (apply) {
   userId = (await who.json()).user_id;
 }
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Writes one widget state event. Synapse rate limits state events, so back off and retry
+ * for as long as it asks us to rather than losing the widget.
+ */
+async function putState(stateKey, content) {
+  const url =
+    `${hs.replace(/\/$/, '')}/_matrix/client/v3/rooms/${encodeURIComponent(roomId)}` +
+    `/state/im.vector.modular.widgets/${encodeURIComponent(stateKey)}`;
+  const options = {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(content),
+  };
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(url, options);
+    if (res.status !== 429 || attempt >= RATE_LIMIT_RETRIES) return res;
+    const body = await res.clone().json().catch(() => ({}));
+    const waitMs = Number(body.retry_after_ms) || RATE_LIMIT_FALLBACK_MS * (attempt + 1);
+    await sleep(waitMs + RATE_LIMIT_MARGIN_MS);
+  }
+}
+
+const RATE_LIMIT_RETRIES = 8;
+const RATE_LIMIT_FALLBACK_MS = 1_000;
+const RATE_LIMIT_MARGIN_MS = 250;
+
 let failures = 0;
 for (const w of entries) {
   if (w.skip) {
@@ -122,10 +161,7 @@ for (const w of entries) {
     console.log(`WOULD ${w.id} -> ${w.url}${w.backend === 'required' ? '  (needs its backend)' : ''}`);
     continue;
   }
-  const res = await fetch(
-    `${hs.replace(/\/$/, '')}/_matrix/client/v3/rooms/${encodeURIComponent(roomId)}/state/im.vector.modular.widgets/${encodeURIComponent(stateKey)}`,
-    { method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(content) },
-  );
+  const res = await putState(stateKey, content);
   if (res.ok) {
     console.log(`ADDED ${w.id} -> ${w.url}`);
   } else {

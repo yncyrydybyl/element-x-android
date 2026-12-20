@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<!--
+ Copyright (c) 2026 Element Creations Ltd.
+ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial.
+
+ The page that holds a Matrix widget, so the widget runs in a frame below a client, as it does in
+ every other Matrix client. Widgets talk to their client through `window.parent`, and many check
+ that they have a parent at all before they start: loaded on their own they run as a demo, or not
+ at all. This page is that parent, and relays the widget API both ways.
+
+ The widget's address is the fragment of this page's own address, so it never reaches a server.
+-->
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Matrix widget</title>
+    <style>
+        html, body { margin: 0; padding: 0; height: 100%; width: 100%; background: transparent; overflow: hidden; }
+        /* Fixed to the viewport, so the frame fills the screen whatever the page around it does */
+        iframe { position: fixed; top: 0; left: 0; right: 0; bottom: 0; display: block; border: 0; width: 100%; height: 100%; }
+    </style>
+</head>
+<body>
+<!--
+ No `sandbox` here, much as a browser-based client would set one: Chromium gives a sandboxed frame a
+ process of its own, and a frame in another process is never drawn in an Android WebView, so the widget
+ would run unseen behind a blank screen. What the sandbox would hold back, the app holds back instead:
+ it sends the widget's links and popups to the browser, and keeps it from navigating the page it sits in.
+-->
+<iframe
+    id="widget"
+    allow="autoplay; camera; microphone; display-capture; clipboard-write; encrypted-media; fullscreen"
+    allowfullscreen>
+</iframe>
+<script>
+    (function () {
+        const frame = document.getElementById('widget');
+        const url = decodeURIComponent(location.hash.replace(/^#/, ''));
+
+        // Called from the app to hand a widget API message to the widget
+        window.__elementXPostToWidget = function (message) {
+            const target = frame.contentWindow;
+            if (!target) return false;
+            target.postMessage(message, '*');
+            return true;
+        };
+
+        window.addEventListener('message', function (event) {
+            if (event.source !== frame.contentWindow) return;
+            const data = event.data;
+            if (!data || typeof data !== 'object') return;
+            // The widget's own requests, and its answers to the client's requests; nothing this page sent
+            if ((data.response && data.api === 'toWidget') || (!data.response && data.api === 'fromWidget')) {
+                elementXWidget.postMessage(JSON.stringify(data));
+            }
+        });
+
+        frame.addEventListener('load', function () {
+            const box = frame.getBoundingClientRect();
+            console.log('[elementX] widget frame ' + Math.round(box.width) + 'x' + Math.round(box.height) +
+                ' in ' + document.documentElement.clientWidth + 'x' + document.documentElement.clientHeight);
+            elementXWidget.onWidgetLoaded();
+        });
+
+        if (url) {
+            frame.src = url;
+        } else {
+            elementXWidget.onWidgetError('No widget address');
+        }
+    })();
+</script>
+</body>
+</html>
