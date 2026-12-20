@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Copyright (c) 2026 Element Creations Ltd.
+  ~
+  ~ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial.
+  ~ Please see LICENSE files in the repository root for full details.
+  -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Matrix-style brackets -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M28,34h8v4h-4v32h4v4h-8z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M80,34h-8v4h4v32h-4v4h8z" />
+    <!-- Widget tiles -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M42,40h10a2,2 0,0 1,2 2v10a2,2 0,0 1,-2 2h-10a2,2 0,0 1,-2 -2v-10a2,2 0,0 1,2 -2z" />
+    <path
+        android:fillColor="#FFFFD54F"
+        android:pathData="M58,40h8a2,2 0,0 1,2 2v10a2,2 0,0 1,-2 2h-8a2,2 0,0 1,-2 -2v-10a2,2 0,0 1,2 -2z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M42,56h24a2,2 0,0 1,2 2v8a2,2 0,0 1,-2 2h-24a2,2 0,0 1,-2 -2v-8a2,2 0,0 1,2 -2z" />
+</vector>
